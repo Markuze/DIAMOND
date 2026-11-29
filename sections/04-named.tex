@@ -1,21 +1,28 @@
 \section{Named Mode: Access by Handle}
 \label{sec:named}
 
-A service that forwards a message often needs to read only enough of it to
-choose a destination. Named mode lets an unprivileged application copy out
-those bytes and name the rest in a send. The same handle can be the source of
-a block write. In both cases the destination consumes data from the object
-and the object's contents remain read-only through this interface.
+A key-value server can serve a cached value many times without inspecting
+its contents. In named mode it registers an object store on an \iouring
+ring and keeps a handle alongside each key. An unprivileged server can
+copy out a field or submit the value for I/O. The handle gives read-only
+access to the object's bytes even when its pages also contain parts of
+other records.
 
-\subsection{Interface and authority}
+\subsection{Serving a cached value}
 \label{sec:named:interface}
-\label{sec:named:safety}
 
-The application registers a store on an \iouring ring. It can ask the kernel
-to retain incoming bytes, read a block range into an object, or construct an
-object from data it supplies. Each operation publishes a handle only when the
-whole object is ready. A socket closing or a device read completing does not
-invalidate that handle.
+On a TCP \code{SET}, the server reads the key and value length, then
+captures that many bytes from the stream. Two clients can now issue a
+\code{GET} for the same value. Each send tracks its own position, so one
+client can drain its reply while the other client's socket is full.
+
+With UDP, the server can capture the whole request and copy out just the
+key. The reply must fit in one datagram. The current UDP interface takes a
+whole object and consumes its handle on transfer, so the server uses a
+separate reply object to keep the cached value available for later requests.
+On a cache miss, an aligned block read supplies a handle once the entire
+range is ready. To write a cached record back, the server submits the whole
+object if its length and layout meet the device's requirements.
 
 \begin{center}
 \footnotesize
@@ -26,50 +33,47 @@ invalidate that handle.
 \toprule
 Operation & Effect \\
 \midrule
-Capture or read & Retain a stream range, a complete datagram, or the result of a block read. \\
-\code{READ\_OBJECT} & Copy a selected range to the application. \\
+Capture or read & Publish a handle when the requested input is complete. \\
+\code{READ\_OBJECT} & Copy a selected byte range to the application. \\
 \code{CREATE} & Copy application bytes into a new object. \\
-Send or write & Submit the object to an authorized endpoint. \\
-\code{FREE} & Remove the handle while admitted operations keep their references. \\
+Send or write & Submit object data to an authorized endpoint. \\
+\code{FREE} & Remove the handle. Admitted operations keep their references. \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-There are two permission checks. To use the \emph{object}, the caller must
-have access to its store. The kernel verifies the handle's generation to
-reject a stale name and checks the requested range against the recorded
-length. To use an \emph{endpoint}, the caller must separately hold authority
-over the socket or the configured window of a block device. Importing a store
-shares its objects and capacity without granting permission to another
-endpoint. Ordinary socket capture needs neither a device registration nor a
-modified driver.
+\subsection{Object and endpoint permissions}
+\label{sec:named:safety}
+
+Sharing a store grants access to its objects and capacity. At lookup the
+kernel checks the handle's generation, so a handle left over from an
+eviction cannot name a new value in the same slot. It also checks each
+requested byte range. The caller separately needs permission to use the
+socket or the configured window on the block device. Ordinary named
+socket capture works with existing drivers and requires no device
+registration. TCP and raw-device prototypes have exercised named I/O.
+The named UDP relay has run with simulated completions (\S\ref{sec:impl}).
 
 \subsection{Backing pages and memory limits}
 \label{sec:named:memory}
 
-Where possible, network capture retains the pages that already hold the
-payload. It copies readable fragments into store-owned buffers when sharing
-the original pages would be unsafe, and rejects unreadable input. For a block
-read the kernel supplies buffers with a layout the device accepts. The
-application sees the same checked range in each case.
+Network capture retains eligible fragments by reference. It copies
+readable fragments whose original storage cannot safely be shared and
+rejects unreadable input. For a block read the kernel supplies buffers
+the device accepts.
 
-The cost of retaining a range depends on how its bytes are laid out. A small
-tail of one packet can keep its entire backing buffer resident. Two objects
-that end and begin on the same page each consume a segment, even though only
-one page of data is resident. A store therefore bounds retained buffer
-references separately from object count. The former depends on the segment
-array and the latter on the head array.
+A small value straddling two receive buffers can keep both resident. Two
+adjacent values can also share one page, but each needs a segment for its
+part of that page. The store therefore limits both the number of objects
+and the number of buffer references (\S\ref{sec:lending:cost}). The
+configured byte limit divided by the page size gives the base segment
+count. Each pool adds four batches per possible CPU for locally cached
+entries (\S\ref{sec:impl}). Registration charges the registrant's memory
+control group up front. Store-owned buffers have a separate reservation,
+and a socket accounts separately for pages it still holds after eviction.
 
-The configured byte limit divided by the page size supplies the base segment
-count. The store also provisions four batches per possible CPU in each pool
-for locally cached entries (\S\ref{sec:impl}). These entries bound how far
-the store can exceed its base count. Registration reserves capacity and
-charges the registering memory control group. Buffers owned by the store
-have a separate reservation. A send can still hold pages under socket
-accounting after the store has released its references.
-
-When no suitable entry is available, a new allocation fails immediately.
-Unread TCP data stays in the socket and slows the sender through flow
-control. UDP can lose datagrams under pressure, and a block read can fail
-without publishing a handle. The application can release retained objects
-and retry operations whose endpoint permits it.
+A request that needs an unavailable entry fails immediately. The server
+can evict cold values to make room. Unread TCP bytes stay in the socket,
+where flow control slows the sender. UDP may lose datagrams under
+pressure. A block read that cannot obtain its buffers fails without
+publishing a handle.
