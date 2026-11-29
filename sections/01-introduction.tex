@@ -32,12 +32,17 @@ Suppose two TCP clients request the same value. Both replies
 can use the same handle. Once both sends hold their own references, the
 store can release the handle at eviction. One client can finish while
 the other stalls, and TCP keeps the pages it needs for retransmission.
-Kernel ownership also
-matters to other services on the device. A packet for a second service
+\reviewold{Kernel ownership also
+matters to other services on the device. }%
+\reviewnew{A reference-counted handle over registered application pages could
+support the same replies and eviction. The application would still supply
+the pool. In \sys the kernel supplies receive pages before the stack
+knows which socket will receive the bytes.} A packet for a second service
 can arrive in a receive area that the store has mapped. The second
-service can read that packet after the store exits because the kernel
-supplied the pages and can reclaim them without either service
-returning a slot.
+service can read that packet after the store \reviewold{exits because the kernel
+supplied the pages and can reclaim them }%
+\reviewnew{exits. After the last use, the kernel reclaims the pages }without
+either service returning a slot.
 
 \paragraph{Named mode.} When the store needs only the key, it can retain
 the value and send it by handle. If a field in the value selects a
