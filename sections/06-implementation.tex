@@ -58,6 +58,9 @@ stability and the audit of later parsing stages. On a \code{GET}, both
 modes pass the object's page ranges to the socket splice path. A change
 to this shared path keeps eligible ranges from large pages together and
 also applies to \splice and \sendfile.
+\reviewnew{On transmit, the kernel marks payload from the area as externally
+writable, even when the sender holds only a named handle, so later
+stages of the stack know that the mapper can still change those bytes.}
 
 The IPv4 UDP relay targets a development interface for whole datagrams.
 Its copying backend ran end to end on loopback. The block prototype
