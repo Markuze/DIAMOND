@@ -7,10 +7,8 @@ Others rely on network hardware to isolate received payload.
 We present \sys, a Linux architecture for reusing kernel-owned buffers.
 \sys reverses the direction of buffer lending.
 The kernel supplies and recycles buffers with a lifetime
-\emph{independent} of any single process. \reviewold{A service can read a queued
-packet after the process that mapped its pages exits. }%
-\reviewnew{By design, a packet queued for one service stays readable after
-the mapping process exits.}
+\emph{independent} of any single process. By design, a packet queued for one service stays readable after
+the mapping process exits.
 \emph{Named} mode lets an unprivileged application retain and send a
 byte range by handle without mapping its pages. \emph{Mapped} mode
 exposes a writable I/O area. Kernel control state stays outside

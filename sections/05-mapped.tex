@@ -53,14 +53,12 @@ locked-memory allowance.
 The server binds its object store to the area. Given a captured TCP
 value's handle, it can look up the offsets and lengths of all its pieces
 in stream order. Eligible fragments stay in their receive buffers.
-\reviewold{The kernel copies other readable fragments into the area to make the whole
-value accessible. }%
-\reviewnew{Two records can retain disjoint ranges of one area page.
+Two records can retain disjoint ranges of one area page.
 When packet buffers share the same bytes, as in a cloned packet, the
 collector copies the shared fragment into another area page. It also
 copies other readable fragments it cannot retain, including those from
 outside the area. Each captured byte has a mapped offset whether it
-stayed in place or was copied.} Objects created from application memory can remain
+stayed in place or was copied. Objects created from application memory can remain
 unmapped.
 
 Mapped UDP capture would let the server edit a whole datagram before
@@ -68,10 +66,10 @@ forwarding it to a replica. Mapped block I/O would let it inspect a
 record in the pages filled by the device, or submit a compatible record
 for writeback. Both are proposed extensions. A mapped block operation
 would still require permission for the device range.
-\reviewnew{Anyone authorized to map the area, including a service granted
+Anyone authorized to map the area, including a service granted
 access later, could read and change every record placed there. Two
 services with permission for different disk ranges would need separate
-areas if neither may read or modify the other's records.}
+areas if neither may read or modify the other's records.
 
 The server finishes edits before publishing a record. To edit those bytes again, the server must still hold the
 handle and mapping. It must exclude new users while editing and know

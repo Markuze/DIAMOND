@@ -72,22 +72,19 @@ more cache misses? Our main
 end-to-end baseline will copy each value once into a compact registered
 pool and serve hits with \sendzc. We will compare it with the copying,
 named and mapped caches. All four will have the same physical
-memory budget and eviction policy. \reviewnew{We will fix the budget up
+memory budget and eviction policy. We will fix the budget up
 front and use a separate calibration trace to choose each cache's
-pool sizes and admission limits.} We will count distinct physical pages,
+pool sizes and admission limits. We will count distinct physical pages,
 including partly occupied pages, idle pool pages, metadata and pages
 still held by sockets or awaiting reclamation after eviction. A page
-shared by several requests counts once. \reviewold{We will size each cache
-using its peak physical use, including ordinary fallback pages, and
-report runs that exceed the budget separately. }%
-\reviewnew{We will measure peak use, including ordinary fallback pages,
-and report configurations that exceed the budget separately.}
+shared by several requests counts once. We will measure peak use, including ordinary fallback pages,
+and report configurations that exceed the budget separately.
 
-\reviewnew{Our main comparison will replay one held-out trace with mixed
+Our main comparison will replay one held-out trace with mixed
 value sizes, hot and cold keys, and bursts of requests. With their
 configurations fixed, the four caches will see the same arrivals and
 refill misses from the same backing store. We will compare host CPU per
-successful request, hit rate and 99th-percentile latency.}
+successful request, hit rate and 99th-percentile latency.
 
 For each value size we will vary the number of \code{GET}s per \code{SET},
 first with a working set that fits all four caches, then under eviction
@@ -116,14 +113,11 @@ replies. Latency for those replies starts at the first attempt.
 \begin{figure}[tb]
 \centering
 \figplaceholder{1.8cm}{Equal-memory cache comparison pending\\
-\reviewold{CPU per completed request vs.\ offered reads per write }%
-\reviewnew{CPU per successful request on the mixed trace}\\
+CPU per successful request on the mixed trace\\
 Hit rate and 99th-percentile latency}
-\caption{Planned cache comparison at a common load. \reviewold{Each panel compares the four caches for one value size and working
-set. They }%
-\reviewnew{The first panel shows the mixed trace.
+\caption{Planned cache comparison at a common load. The first panel shows the mixed trace.
 The remaining panels vary reads per write for each value size and working
-set. All four caches} receive the same requests and may achieve different hit rates.}
+set. All four caches receive the same requests and may achieve different hit rates.}
 \label{fig:cache}
 \end{figure}
 
@@ -149,12 +143,12 @@ latency for both edited and unchanged records at the same load.
 worker count. Include metadata, reserved memory, slow readers and
 CPU-local recycling.}
 
-\reviewnew{Under the same conditions, we will run the mapped-object cache
+Under the same conditions, we will run the mapped-object cache
 twice. Both versions will compute the checksum directly over the mapped
 body on \code{SET}. One will write the field in place. The other will
 keep it separately and supply it in each \code{GET} reply. With identical
 reply bytes, the difference in CPU per request measures what editing in
-place saves or costs at each read/write mix.}
+place saves or costs at each read/write mix.
 
 \subsection{TCP: the cost of capture, send and forwarding}
 \label{sec:eval:tcp}
