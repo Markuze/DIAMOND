@@ -62,10 +62,17 @@ needs separate authority for each destination. The proposed mapped block
 path would also let the service inspect or update the record in place.
 
 \paragraph{Routing in the application.} Stream splicing lets a proxy
-direct kernel forwarding~\cite{rosu03}. Libra keeps payload in the kernel
-while an unmodified proxy reads the metadata it needs~\cite{libra}. BMC
+direct kernel forwarding~\cite{rosu03}. \reviewold{Libra keeps payload in the kernel
+while an unmodified proxy reads the metadata it needs~\cite{libra}. }%
+\reviewnew{In Libra, an unmodified proxy uses metadata to choose a destination.
+It forwards an opaque identifier that the kernel uses to find the receive
+socket and transfer the payload to the sending socket~\cite{libra}.
+A \sys cache can retain a completed TCP range after the receive socket
+closes, read a field by handle and send the same range to several clients.} BMC
 serves eligible UDP cache requests in the kernel, and BPF-Broker forwards
-publications to subscribers there~\cite{bmc,bpfbroker}. With \sys, routing
+publications to subscribers there~\cite{bmc,bpfbroker}. \reviewold{With \sys, routing
 is an explicit application decision. The named relay reads a field by
-handle and forwards the whole datagram. Mapped capture would also let
+handle and forwards the whole datagram. }%
+\reviewnew{For UDP, the \sys named relay reads a routing field and forwards
+the whole datagram.} Mapped capture would also let
 the application edit that field before sending.
