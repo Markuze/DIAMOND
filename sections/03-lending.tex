@@ -1,20 +1,24 @@
 \section{Lending Kernel-Owned Buffers}
 \label{sec:lending}
 
-The kernel can lend access to a buffer without giving up the right to recycle
-its pages. \sys represents the bytes worth keeping as an \emph{object} and
-gives the application a handle to it. The handle names data independently of
-where it came from. For example, a server can read a range from a block device,
-send it to two clients, and release it without reopening the device or reading
-the range again.
+The key-value server can index a value from a client's \code{SET} or load
+one from a block device on a cache miss. In either case the index holds a
+handle to a completed \emph{object}. The kernel records the object's length
+and where its bytes reside. The same handle can supply several \code{GET}
+responses. A TCP response can send a range of an object. A UDP send takes
+one complete datagram, and a block write takes a whole object whose length
+and layout the device accepts.
 
-Two decisions determine how an object can be used. The endpoint defines its unit
-of I/O, such as a range of a TCP stream, a UDP datagram, or an aligned block
-range. The access mode defines how the application reaches those bytes
-(Figure~\ref{fig:modes}). Named mode lends a handle with checked, read-only
-access. Mapped mode also lends direct read/write access to a dedicated region
-of memory. Either mode can supply a later operation if the destination accepts
-the object's length and layout.
+The endpoint determines the unit of I/O. The access mode determines what
+the server may do with the bytes (Figure~\ref{fig:modes}). In named mode,
+the server can serve a value by handle and copy out a field through a
+checked read. In mapped mode it can also locate the value within a
+dedicated I/O area and edit it in place before sending or writing it.
+The server must keep the bytes stable while an operation uses them.
+The mapping exposes the whole area. Registering a network area requires
+network administration privilege (\capnetadmin). A mapped block read
+would require device-compatible pages in the area and authority over the
+block range. Section~\ref{sec:impl} describes the implemented paths.
 
 \begin{figure}[t]
 \centering
@@ -24,7 +28,7 @@ the object's length and layout.
 \node[accessbox] (namedapp) at (-0.25\columnwidth,0)
   {Named mode: read-only by handle\\unprivileged application};
 \node[accessbox] (mappedapp) at (0.25\columnwidth,0)
-  {Mapped mode: read/write mapping\\trusted application};
+  {Mapped mode: read/write mapping\\authority over the area};
 \node[accessbox] (namedkernel) at (-0.25\columnwidth,-0.9in)
   {Network or block data\\unmapped object pages};
 \node[accessbox] (mappedkernel) at (0.25\columnwidth,-0.9in)
@@ -40,8 +44,8 @@ the object's length and layout.
 \draw[->] (mappedkernel.south) -- (private.north)
   node[midway,fill=white] {network headers\\for parsing};
 \end{tikzpicture}
-\caption{The dashed line separates the application from the kernel. Both modes give
-the application handles. A trusted process can also map the dedicated I/O area.
+\caption{The dashed line separates the application from the kernel. A handle
+names an object in either mode. A mapping gives access to the entire I/O area.
 On network input, the kernel copies headers into private memory before parsing them.}
 \label{fig:modes}
 \end{figure}
@@ -50,46 +54,53 @@ On network input, the kernel copies headers into private memory before parsing t
 \label{sec:lending:objects}
 \label{sec:named:objects}
 
-Consider the server's last send. The application is finished with the object,
-the send may still be queuing bytes to a socket, and TCP may need those bytes
-again for retransmission. \sys gives each user a distinct reference.
+Follow a TCP \code{GET} whose value spans two pages. The cache needs a
+name for lookup, the send needs a description of the value as it queues
+the reply, and TCP needs the pages that carry the bytes.
 
 \begin{enumerate}
 \setlength{\itemsep}{2pt}
-\item \textbf{The handle} determines whether the application can start another
-  operation on the object. Explicit release removes the name. A TCP send
-  marked as the last use removes it when the kernel resolves the handle and
-  acquires its references, a step we call \emph{admission}.
-\item \textbf{The operation} keeps the object's description for as long as it
-  needs to locate the bytes. Each admitted TCP send has its own cursor, so a
-  slow client can pause without losing another client's place. A block write
-  keeps the description through I/O completion.
-\item \textbf{The pages} remain live while any consumer holds them. Once TCP
-  has queued the send, packets hold their own page references. The kernel can
-  drop the ordinary object's description even while TCP retains the data.
-  For a mapped receive buffer, the kernel also tracks when the page can safely
-  return to the device (\S\ref{sec:mapped:recycle}).
+\item \textbf{Handle lifetime.} A reusable send leaves the handle available
+  for the next lookup. Evicting the key removes the index entry, but a
+  submitted send may still be waiting for the kernel to look up the handle.
+  The cache can safely release the handle once every such request has
+  acquired its own reference. Release prevents future lookups. Keeping the
+  handle until those sends complete is one way to avoid a race.
+\item \textbf{Operation lifetime.} When the kernel resolves the handle, the
+  send takes a reference to the object's description. We call this step
+  \emph{admission}. If the socket fills after the first page, this send
+  keeps its position and resumes at the first unqueued byte. It drops its
+  reference when it finishes or fails. A TCP send marked as the last use
+  consumes the handle at admission, even if the send later fails.
+\item \textbf{Page lifetime.} TCP takes references to the pages as it queues
+  their bytes. A send completion reports how much TCP accepted. TCP may
+  still need those pages for retransmission after the handle and the send
+  are gone. Once the last consumer releases a page, the kernel can reclaim
+  it. For a mapped receive page, the kernel also checks when the device
+  can receive into it again (\S\ref{sec:mapped:recycle}).
 \end{enumerate}
 
-A request submitted on \iouring can still be waiting for admission. Keeping the
-handle until completion avoids racing a separate release with that request.
-After release, the kernel determines when the pages can be recycled. An
-application forwarding objects by handle needs the result of its I/O, but no
-additional notification to return the backing memory.
+The same distinction holds for other endpoints. A successful UDP send
+means the local stack accepted the whole datagram. A block write holds
+the object description through device completion. In either mode the
+server receives the I/O result, and the kernel tracks the remaining page
+references.
 
 \subsection{Representing and bounding retained data}
 \label{sec:lending:cost}
 
-A \emph{store} is the namespace for handles and the unit at which the kernel
-limits retained data. It represents each object with a fixed-size \emph{head}
-that records its length and state, and a chain of \emph{segments} that locate
-its bytes. A segment describes a range within one backing buffer. This lets
-the kernel publish a single handle even when a stream range spans several
-packets.
+The application's index maps keys to handles. A kernel \emph{object store}
+maps each handle to a fixed-size \emph{head} that records the object's
+length and state. The head points to a chain of \emph{segments}, each
+describing a range in one backing buffer. A value that arrived in several
+packets can therefore occupy several segments and still need only one
+index entry.
 
-At registration the kernel sets aside arrays of heads and segments. Creating
-an object takes entries from those arrays, and releasing its description
-returns them. This bounds object metadata and avoids allocating it on each
-request. Socket queues, buffers for copied data, and mapped I/O regions have
-their own memory costs. Sections~\ref{sec:named:memory} and~\ref{sec:mapped:recycle}
-explain what holding an object costs in each mode.
+At registration the kernel reserves arrays of heads and segments. The
+head capacity bounds how many objects the store can describe. The segment
+capacity bounds how many buffer ranges those objects can span. After the
+handle and the operations release an ordinary object, its entries can be
+reused while a socket still holds its pages. A sent mapped receive object
+keeps its entries until the kernel can recycle its buffers. Socket queues, buffers for copied
+data and mapped I/O areas have their own memory costs
+(\S\ref{sec:named:memory}, \S\ref{sec:mapped:recycle}).
