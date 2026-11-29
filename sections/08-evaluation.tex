@@ -1,204 +1,223 @@
-% Final TCP, UDP and block measurements belong in the marked result slots.
-% Earlier TCP observations below are scoped to CLAIMS S1, S3, F5/F6 and F10.
+% TCP send and forward: CLAIMS.md S1, S3 and F10. Device support: F5 and F6.
+% Named cache capacity: K1; eval/kv/e0-dev6/RESULTS.md.
+% UDP: apps/fwdbase/README-UDP.md and README-UDP-THREEHOST-PLAN.md.
+% Storage: eval/2026-11-22-opaque-block-pilot{2,3}/RESULTS.md; OPAQUE-BLOCK-HANDOFF.md.
 \section{Evaluation}
 \label{sec:eval}
 
-The central question is how much CPU a service spends delivering a byte that
-is already in memory. TCP separates the cost of capturing, sending and
-forwarding that byte (\S\ref{sec:eval:tcp}). UDP tests whether the result holds
-when every datagram requires a separate routing decision
-(\S\ref{sec:eval:udp}). Block I/O tests whether the same object can move between
-storage and a socket efficiently in either direction (\S\ref{sec:eval:block}).
-We also examine the cost of keeping objects when clients run at different speeds
-(\S\ref{sec:eval:retention}). The measurements quoted below come from earlier
-TCP prototypes. The marked figures reserve the corresponding comparisons for the
-final builds, including UDP and block I/O.
+A cache hit saves a device read. What does it cost to deliver the value
+already in memory, and how much memory stays occupied if a client reads
+slowly? For the store in \S\ref{sec:apps}, these questions arise on every
+\code{GET}. On a \code{SET}, the store might also forward the record to
+a replica or write it back to a block device. We examine CPU cost and
+useful throughput alongside what each path requires of the application,
+driver and device.
+
+We report TCP measurements of named sends, mapped-object forwarding and
+cache capacity. The UDP tests cover relay behavior. The block pilots
+timed named reads and writes against registered buffers and checked
+their contents in separate runs. Table~\ref{tab:impl:coverage} gives
+the implementation status. The figures below reserve space for the
+planned performance comparisons.
 
 \subsection{Method}
 \label{sec:eval:method}
 
-The earlier network testbed used cloud VMs with virtio-net. For relay workloads,
-a source sends through the machine under test to a separate sink. The relay
-uses different interfaces for the two legs. The primary metric is CPU-seconds on the host under test per gigabyte of
-useful payload. For network delivery we count bytes at the receiver. For block
-ingest we count bytes in completed writes. Goodput is
-reported alongside CPU cost: a link-limited service can use less CPU without
-delivering more bytes per second. Request/response workloads also report
-latency and CPU per completed transaction.
-\todom{Give final CPU and memory configuration, kernel builds, NIC and storage
-devices, network and device ceilings, worker/interrupt placement, repeats and
-uncertainty procedure for each testbed.}
+The TCP tests ran on cloud VMs with virtio-net. Forwarding tests used
+separate machines for the source, relay and sink.
+We pair host CPU-seconds per GB of useful data with the achieved
+delivery rate. CPU covers the whole machine under test, including
+interrupt handling and buffer reclamation. On a saturated link, two
+paths can deliver the same throughput at different CPU costs.
 
-A matched comparison uses the same application work, request size, batching,
-outstanding depth and CPU placement. Setup and warm-up are outside the steady
-measurement window on both sides. Host accounting includes interrupt, helper
-and reclamation work. The final TCP bulk comparisons run at full speed, with
-fixed-rate tests to isolate CPU cost at equal goodput. CPU is computed from host counters with a correction for
-idle time that overlaps interrupt activity. Results from different estimators or
-distinct throughput regimes are kept separate. A verification run on the same
-path checks the delivered data outside the timed comparison. Where an interface
-changes ownership or does different work, the text identifies that difference.
+For the planned comparisons, each implementation will process the same
+requests at the same sizes, batching and queue depth. We will match
+worker and interrupt placement, exclude setup and warm-up, and verify
+the payload separately from timing. Fixed-rate tests will compare CPU
+at a common delivered rate. Full-speed tests will report the rate each
+path can sustain. We will use the same host counters and correction for
+idle time that overlaps interrupt activity within each comparison.
+\todom{Report the final builds, testbed and device ceilings, worker and
+interrupt placement, repetitions and uncertainty for each comparison.}
 
-\subsection{TCP: capture, send and forward}
+\subsection{Serving a cached value}
+\label{sec:eval:store}
+\label{sec:eval:retention}
+\label{sec:eval:planned}
+
+\paragraph{Capacity observed.} We filled the copying and named TCP
+caches under the same configured memory limit. Across the tested value
+sizes, the named cache retained fewer useful bytes. The copying cache
+charged each value for its bytes and metadata. The named cache charged
+for the receive buffers backing the value, so even a short value could
+keep a whole page resident. This experiment measured how much
+each cache could hold under its accounting rules.
+
+\paragraph{Planned cache comparison.} We will give the copying, named
+and mapped caches the same \emph{physical} memory budget, key sequence
+and eviction policy. Several clients will request the same value.
+While a slow reader is receiving it, a writer will replace it. We will
+check that the slow reader gets the old version and the next reader gets
+the new one. Both object modes can keep old pages in use after eviction.
+For named objects we will account for unused space on retained pages.
+For mapped objects we will also account for the receive area, including
+buffers still waiting to return to the device. A physical page shared by
+the cache and a socket counts once.
+
+The comparison will report useful cached bytes, completed requests per
+second, CPU per request and median and tail latency at a common load.
+Serving an unchanged value gives all three paths the same work. A separate
+experiment will compare filling a checksum field in place against a
+copying server that computes and writes the same checksum.
+\todom{Add matched cache capacity and request results by value size and
+worker count. Include metadata, reserved memory, slow readers and
+CPU-local recycling.}
+
+\subsection{TCP: the cost of capture, send and forwarding}
 \label{sec:eval:tcp}
 \label{sec:eval:rx}
 \label{sec:eval:ubiquitous}
 \label{sec:eval:tx}
 \label{sec:eval:fwd}
-
-\paragraph{Capture.} A copying receiver and a named receiver can both retain a
-complete stream range. A mapped receiver can retain the same range as an object
-in the I/O area. A raw mapped receiver instead acquires and returns receive
-slots, and a discard receiver does neither the retention nor the subsequent
-read. These last two paths show the cost of different services. The comparison
-holds source writes fixed and records the bytes actually returned to the
-receiver, since TCP can split or coalesce writes.
-
-\paragraph{Send.} A prepared-data test removes capture from the timed path.
-The baselines are copying sends and zero-copy sends with either a per-send pin
-or a pre-registered pool. The registered sender keeps its source unchanged, so
-it can continue sending while reuse notifications arrive. Comparing the two
-\sendzc paths at equal batching and depth measures the effect of pinning once
-at registration. A separate test sends captured objects
-with the fragmentation that the receive path actually produces.
-
-On an earlier prototype, full-speed named sends used 15--27\% less sending-host
-CPU per delivered byte than matched \sendzc requests that pinned pages per send,
-at the tested sizes from 4\KiB to 1\MiB. There were three runs per size and path.
-A different comparison on that prototype used batches of eight ranges on both
-sides and a registered, never-rewritten buffer. At 1 and 4\KiB under saturation,
-named sends cost 6--13\% more CPU per delivered byte. Which cost dominates
-depends on the work the baseline already amortizes.
-
-\paragraph{Forward.} A relay receives a range and sends it on a second TCP
-connection. The alternatives include copying through \iouring and \splice
-through a pipe. All preserve byte order and backpressure. A mapped-object relay
-lets the kernel reclaim its pages. A raw mapped relay must wait for send-side
-reuse before returning its receive slots. On an earlier build, the mapped-object
-relay used 15\% less relay-host CPU per delivered byte than \splice at a fixed
-1\GBs (three runs per path). Figure~\ref{fig:tcp} reserves separate panels for
-the receive, send and relay comparisons on the final build.
-\todom{Populate each TCP panel by size and worker count. Match request shape,
-show achieved rate and uncertainty, and identify fallback copies.}
-A separate kernel-bypass baseline, F-Stack~\cite{fstack}, runs TCP in user
-space. Comparing the same relay on F-Stack requires counting polling cores,
-reserved buffer memory and any copies needed to retain the incoming bytes.
-\todom{Add the F-Stack relay with its actual buffer ownership, byte verification,
-NIC and polling policy. Report both resource use and delivered rate.}
+\label{sec:eval:rr}
 
 \begin{figure*}[t]
 \centering
 \input{figures/rx}\hfill
 \input{figures/tx}\hfill
 \input{figures/fwd}
-\caption{TCP experiments. Each panel relates host CPU per delivered GB and
-goodput to the range size. Capture and forward use received data. Send separates
-prepared data from objects captured from a stream.}
+\caption{Planned TCP comparisons. Each panel will report host CPU per
+delivered GB and achieved goodput for the same useful byte range.}
 \label{fig:tcp}
 \end{figure*}
 
-\paragraph{Device support.} On the tested virtio-net interfaces, Linux hardware
-\recvzc registration returned \code{EOPNOTSUPP}. Named capture ran with the
-ordinary driver, and mapped capture ran with the modified provider. This test
-establishes availability on those interfaces. A comparison with hardware
-\recvzc requires a NIC that supports its queue and header-placement operations.
-\todom{Add the supported-NIC comparison and tested driver configurations;
-distinguish integration availability from measured cost.}
+\paragraph{Measured paths.} A send-only test isolated the output side
+of a cache hit by preparing the data before timing. At full speed,
+named sends of larger objects used less sending-host CPU per delivered
+byte than \sendzc with a page pin on each send.
+In a separate batched test of small sends at saturation, \sendzc from a
+registered buffer whose contents never changed used less CPU than the
+named sender.
 
-\subsection{UDP: cost per delivered datagram}
-\label{sec:eval:udp}
+A mapped-object relay exercised receive and send together. At a fixed
+traffic rate, it used less relay-host CPU per delivered byte than
+\splice through a pipe. The relay submitted the captured object and
+the kernel reclaimed its pages. A raw mapped relay has different work:
+it holds each receive slot until its send-side reuse notification arrives,
+then returns the slot. The send and relay measurements preceded the
+interrupt-aware allocator described in \S\ref{sec:impl}.
 
-A datagram relay must preserve message boundaries and select a destination for
-each message. Its useful output is the unique payload received at the sink.
-Counting bytes accepted by a send would reward a relay that drops traffic
-downstream. The comparison uses the same IPv4 relay policy, offered load,
-datagram sizes and queue bounds for copying \iouring, named objects and mapped
-objects. For prefix routing, each relay examines the same bytes. An in-place
-edit is a separate workload with a copying relay that makes the same edit.
+Named TCP capture ran with the ordinary
+virtio-net driver. Mapped capture ran with the driver drawing pages from
+the dedicated area, and tests verified the bytes in place. On the same
+type of interface, Linux's hardware-assisted \recvzc rejected queue
+registration. A performance comparison with that path requires a device
+with header splitting and flow steering.
 
-Figure~\ref{fig:udp} pairs CPU per delivered GB with datagrams delivered per
-second and loss at each offered load. Small datagrams expose per-message work
-that can disappear in a bulk byte rate. A request/response case measures the
-latency of that decision at a common delivered rate.
-\begin{figure}[t]
-\centering
-\figplaceholder{2.25cm}{UDP results pending\\
-Prefix routing and same-length edits\\
-CPU per delivered GB, datagrams/s and loss}
-\caption{UDP relay comparison. Counting complete, unique datagrams at the sink
-makes loss visible even when the sender maintains its offered rate.}
-\label{fig:udp}
-\end{figure}
-\todom{Fill the UDP figure and report the observed effect for each mode by size
-and load, with delivered rates, uncertainty and request/response latency.}
+\paragraph{Planned comparisons.} Figure~\ref{fig:tcp} follows a value
+from \code{SET} to \code{GET}. For capture, the copying, named and mapped
+receivers will retain the same stream range. We will record the bytes
+each capture returns because TCP can split or combine sender writes.
+Raw-slot and discard tests will show the cost of acquiring a buffer or
+consuming the stream without creating an object. For send, both modes
+will send prepared data and, separately, captured values with their
+original fragmentation. The baselines are copying, per-send pinning
+and a pre-registered source, at matched batching and depth.
 
-\subsection{Block I/O: serve and ingest}
-\label{sec:eval:block}
+For forwarding, the named and mapped-object relays will receive and send
+the same ranges as the copying and pipe relays, preserving order and
+backpressure. Small request/reply tests will compare latency and relay
+CPU per completed exchange, with a direct connection as a reference.
+A planned F-Stack comparison will run the same relay over user-space TCP
+and account for polling cores, reserved buffers and copies needed to
+retain the input~\cite{fstack}.
+\todom{Populate the TCP panels by size and worker count. Report fallback
+copies, achieved rates and uncertainty. Add the supported-NIC and F-Stack
+comparisons with byte checks, hardware and polling policy.}
+\todom{Insert TCP request/reply results at common loads. Vary message size
+and client concurrency independently.}
 
-\paragraph{Read and serve.} A storage server reads aligned chunks from a raw
-device window and sends them over TCP. The baseline uses direct reads into
-registered application buffers followed by \sendzc. The object paths read
-into kernel-owned buffers and send the returned handles. Sending each chunk
-once measures a transfer. Serving the same chunk to several clients also
-exercises retention. All paths use the same chunk size, physical read policy,
-queue depth and number of recipients. Useful bytes are counted at the clients.
-A file-cache hit followed by \sendfile is a distinct workload because it can
-avoid the device read entirely.
-
-\paragraph{Receive and write.} In the reverse direction the baseline receives
-into a registered buffer and issues a direct write from it. An object write
-accepts only a compatible layout. The dense-capture prototype copies incoming
-TCP data once into compatible pages. That copy belongs in the cost of ingest.
-For mapped access the comparison requires writable pages that both endpoints
-accept. Here the denominator is bytes in completed device writes. A separate
-readback checks their contents. Neither configuration requests durable writes.
-
-\begin{figure}[t]
-\centering
-\figplaceholder{2.25cm}{Block I/O results pending\\
-Device read to socket send\\Socket receive to device write}
-\caption{Storage transfers in both directions. Read-and-serve counts payload
-delivered to clients. Ingest counts completed write bytes. Each comparison
-pairs server CPU cost with useful throughput and device bytes transferred.}
-\label{fig:block}
-\end{figure}
-Figure~\ref{fig:block} separates the two directions so a saved copy on the read
-path cannot obscure a required copy on the write path.
-\todom{Insert named and mapped results for both directions, including the
-registered baseline, copies, physical I/O, depth and uncertainty. Identify
-the exact device and whether reuse changes the number of physical reads.}
-
-\subsection{Application costs and memory pressure}
-\label{sec:eval:rr}
-\label{sec:eval:store}
-\label{sec:eval:retention}
-\label{sec:eval:planned}
-
-Bulk transfers amortize object creation over many bytes. A request/response
-client instead waits for each reply, making per-object work visible. A direct
-connection provides a latency reference. For each relay the comparison varies
-message size and concurrent clients separately and reports median and tail
-latency, transactions per second and relay CPU per transaction.
-\todom{Insert TCP request/response results at common loads, including small
-messages and one- and multi-worker configurations.}
-
-A key-value server holds data across requests. Its copying, named and mapped
-backends use the same parser, keys and eviction policy. The relevant capacity is
-useful value bytes under the same \emph{physical} memory budget. A small slice
-can hold a large page, and a slow client can keep an evicted value's pages busy.
-Reporting live payload, backing-page slack, metadata and reserved pool space
-explains where the memory goes. Shared physical pages count once. Throughput
-and tail latency under that budget show the price of retaining more values.
-\todom{Insert capacity, goodput, latency and reclamation results for all three
-backends, including fan-out and slow readers. Include CPU-local recycling
-costs and reserved capacity at matched worker counts.}
-
-For mapped receive, releasing a handle can leave a page waiting for TCP
-retransmission. A slow-reader test can distinguish pages waiting on such
-references from pages ready to return to the device. An independent protection
-test changes header bytes in the mapping after the kernel takes its private
-copy and checks which bytes the stack uses. A planned lifetime test queues a
-packet on another service's socket, lets the mapper exit, then checks the
-payload at the receiver.
+\paragraph{Planned lifetime checks.} A slow-reader test will track which
+mapped pages remain held by TCP and which can return to the device.
+An independent protection test changes header bytes in the mapping after
+the kernel takes its private copy and checks which bytes the stack uses.
+A planned lifetime test queues a packet on another service's socket, lets
+the mapper exit, then checks the payload at the receiver.
 \todom{Add the private-header and buffer-reclamation checks, including
 exhaustion, cross-CPU returns and teardown with outstanding references.}
+
+\subsection{UDP: delivering an update to a replica}
+\label{sec:eval:udp}
+
+\begin{figure}[tb]
+\centering
+\figplaceholder{2.25cm}{UDP comparison pending\\
+Updates delivered per second and loss\\
+Relay CPU per GB delivered}
+\caption{Planned UDP comparison. Useful bytes are the payload of unique,
+complete datagrams received at the replica.}
+\label{fig:udp}
+\end{figure}
+
+The copying IPv4 relay forwarded complete datagrams on loopback.
+The named relay's tests simulated kernel completions and exercised
+routing by the first payload byte. Native named delivery still needs
+validation. Mapped datagram capture is planned. We have no measured
+CPU or delivery-rate comparison between these paths.
+
+Figure~\ref{fig:udp} will compare the cost of forwarding the same update
+unchanged in each mode. The named relay will read the routing byte through
+the handle. The mapped relay will read it in place. At each offered load we will
+hold the datagram sizes, routing decisions and queue limits fixed.
+We will count each complete update once at the receiving replica and
+report loss alongside relay CPU. A request/reply run will time the
+replica's acknowledgment. A separate test will compare a mapped update
+that fills the checksum field before forwarding with a copying relay
+that makes the same edit.
+\todom{Add the native UDP results for unchanged and edited updates,
+with delivered rate, loss, uncertainty and acknowledgment latency.}
+
+\subsection{Block I/O: filling the cache and writing it back}
+\label{sec:eval:block}
+
+\begin{figure}[tb]
+\centering
+\figplaceholder{2.25cm}{Block comparison pending\\
+Cache fill: device read to TCP reply\\
+Writeback: TCP receive to device write}
+\caption{Planned storage comparisons. Cache fill counts bytes delivered
+to clients. Writeback counts completed write bytes. Both will report
+server CPU, useful throughput and bytes transferred at the device.}
+\label{fig:block}
+\end{figure}
+
+Device pilots timed transfers in both directions using named objects and
+registered application buffers. Separate checks verified the data at
+the TCP client after a read and by device readback after a write. The
+pilots used a virtual block device whose host backing and cache policy
+were unknown. Their CPU readings are diagnostic. Validation of the
+combined read/write revision and implementation of mapped block I/O
+remain open. Figure~\ref{fig:block} separates the two directions of
+transfer.
+
+\paragraph{Planned cache fill.} On a miss, the server will read an aligned
+record and send its value to one or more TCP clients. Named mode will
+send by handle. Mapped mode will use device-compatible pages in its area
+and send the same bytes. The baseline will read directly into a registered
+application buffer and send with \sendzc. We will match the number of
+device reads, record sizes, queue depths and recipients. Serving a record
+several times from one read will then expose the cost of delivering each
+additional reply.
+
+\paragraph{Planned writeback.} In the reverse direction, the baseline
+will receive the record into a registered buffer and issue a direct
+write. One named prototype copies incoming TCP fragments into pages the
+device accepts. That copy belongs in the timed path. Mapped writeback
+would submit the record from its writable area. The record must meet
+the device's layout requirements and stay unchanged through completion.
+We will count bytes in completed device writes and verify the record
+by readback outside the timed interval. The workload requests no durability
+flush.
+\todom{Add matched named, mapped and registered-buffer results in both
+directions on characterized storage. Record copies, physical I/O and
+uncertainty, including how many clients share each device read.}
