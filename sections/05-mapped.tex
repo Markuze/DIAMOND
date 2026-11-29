@@ -27,13 +27,12 @@ splitting.
 \subsection{Who can map the area}
 \label{sec:mapped:trust}
 
-\reviewold{Network receive requires a driver that can take buffers from the area. }%
-\reviewnew{For mapped receive, each queue must support switching to the area's
+For mapped receive, each queue must support switching to the area's
 buffer pool and returning outstanding buffers to the pool that supplied
 them. The driver and stack must validate and use the same private values
 for every field that controls parsing, including fields reached later
-in a packet.} Our modified virtio-net driver uses one area across all
-receive queues\reviewold{,} without hardware flow steering. A mapper can read or
+in a packet. Our modified virtio-net driver uses one area across all
+receive queues without hardware flow steering. A mapper can read or
 change payload from any flow on the device, including bytes a named
 store retains there.
 The kernel excludes these pages from ordinary sockets' read-only page
@@ -67,11 +66,9 @@ change the bytes in flight.
 \subsection{Returning buffers to the device}
 \label{sec:mapped:recycle}
 
-\reviewold{Releasing a handle ends the server's use of the object's offsets. }%
-\reviewnew{After releasing a handle, the server must stop using its offsets to
+After releasing a handle, the server must stop using its offsets to
 locate that value. The mapping stays writable, and the same offsets may
-later contain another record.}
-The kernel keeps the page list of a sent
+later contain another record. The kernel keeps the page list of a sent
 mapped receive object after its handle and operations are gone. A
 background reclaimer checks for references beyond those held by the
 area and its mappings, such as TCP references for retransmission.
@@ -84,23 +81,18 @@ The driver can reuse a page when its last pool user releases it and no
 outside reference remains. Pages posted to the device or awaiting
 reclamation can exhaust the area even when the store has free entries.
 
-\reviewold{Closing the last registration stops the driver from taking new buffers
-from the area. }%
-\reviewnew{The kernel detaches the area from the driver once all registrations and
+The kernel detaches the area from the driver once all registrations and
 exported descriptors are closed. A bound object store can keep the area
 open. Once the last area user leaves, the kernel releases the locked-memory
-reservation.}
-A packet queued on another socket \reviewnew{still} keeps its pages\reviewold{ even
-if the mapper exits}. \reviewold{Once the area closes, the kernel frees
-returning pages }%
-\reviewnew{The kernel frees
-them} as outstanding references and device mappings drain.
+reservation.
+A packet queued on another socket still keeps its pages. The kernel frees
+them as outstanding references and device mappings drain.
 
-\reviewnew{If the service registers a new area in the meantime, both areas can
+If the service registers a new area in the meantime, both areas can
 occupy physical memory at once. With kernel memory accounting enabled,
 backing pages charged to the same memory control group count toward its
 limit until they are freed. The service can use its locked-memory
-allowance for the new area while pages from the old one remain resident.}
+allowance for the new area while pages from the old one remain resident.
 
 With a raw receive-buffer lease the server must
 wait for a send's buffer-reuse notification and return the lease itself.

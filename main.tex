@@ -37,18 +37,7 @@
 \input{sections/10-discussion}
 
 \bibliographystyle{plain}
-\ifdraft
-  \begingroup
-  % Mark the newly cited reference without changing BibTeX's sort order.
-  \let\originalbibitem\bibitem
-  \def\newreference{userpagepins}
-  \def\bibitem#1{\par\normalcolor
-    \def\currentreference{#1}%
-    \ifx\currentreference\newreference\color{blue}\fi
-    \originalbibitem{#1}}
-\fi
 \bibliography{refs}
-\ifdraft\endgroup\fi
 
 \printdraftnotes
 

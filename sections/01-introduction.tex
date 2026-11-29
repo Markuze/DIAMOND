@@ -2,12 +2,8 @@
 \label{sec:intro}
 
 Consider a key-value store with a block device behind its cache. On a
-cache miss, \reviewold{a single block }%
-\reviewnew{one block} read can supply a value \reviewold{for many replies. The
-store might return a small value in one UDP datagram or stream a larger
-one over TCP. }%
-\reviewnew{for many TCP replies.
-A small update can also travel to a replica in a UDP datagram.} Now
+cache miss, one block read can supply a value for many TCP replies.
+A small update can also travel to a replica in a UDP datagram. Now
 suppose a writer replaces the value while a reply or a write to storage
 is still in progress. The store knows which version the
 next reader should get. Deciding when the old buffer can hold another
@@ -18,35 +14,25 @@ conventional read followed by a socket send moves the payload into the
 application and back into the kernel, even if the store only inspects the
 key~\cite{cai21,libra}. Direct I/O can instead read into a registered
 application buffer, and a zero-copy send can use the same pages. The
-buffer must satisfy the storage device's alignment \reviewold{requirements, and the
-store }%
-\reviewnew{requirements. A pin
+buffer must satisfy the storage device's alignment requirements. A pin
 can keep its pages resident after the process unmaps them~\cite{userpagepins}.
-The store still supplies the buffer and} must wait for a reuse notification
-before overwriting \reviewold{the bytes }%
-\reviewnew{its bytes}~\cite{openapi,msgzerocopy,sendzcdoc}.
-\reviewold{Receive interfaces can impose
-hardware requirements as well. Linux's hardware-assisted zero-copy
-receive needs a network device that can split headers from payload and
-steer selected flows to dedicated queues }%
-\reviewnew{On receive, Linux can place selected flows in application buffers if the
+The store still supplies the buffer and must wait for a reuse notification
+before overwriting its bytes~\cite{openapi,msgzerocopy,sendzcdoc}.
+On receive, Linux can place selected flows in application buffers if the
 network device splits headers from payload and steers those flows to
-dedicated queues. The application returns the slots}~\cite{zcrx,maio}.
+dedicated queues. The application returns the slots~\cite{zcrx,maio}.
 
 \sys follows the principle \emph{lend, don't borrow}. The kernel keeps
 the I/O buffers and gives the store a handle to a completed range of
 bytes, which we call an \emph{object}. A cache entry can outlive the
 block read that filled it, and a reply can outlive the cache entry.
 Once a send has acquired its own reference, the store can release the
-handle. TCP can still retransmit the old value. \reviewold{The store can exit without waiting for a reuse notification or
-returning a buffer. The kernel handles recycling after TCP and any other users release
-the pages. }%
-\reviewnew{Kernel ownership also
+handle. TCP can still retransmit the old value. Kernel ownership also
 matters to other services on the device. A packet for a second service
 can arrive in a receive area that the store has mapped. The second
 service can read that packet after the store exits because the kernel
 supplied the pages and can reclaim them without either service
-returning a slot.}
+returning a slot.
 
 \paragraph{Named mode.} When the store needs only the key, it can retain
 the value and send it by handle. If a field in the value selects a
@@ -84,10 +70,7 @@ what constitutes a completed range and which operations may use it.
 Our Linux prototypes expose the object interface through \iouring.
 Table~\ref{tab:impl:coverage} identifies the TCP paths exercised in
 both modes, the UDP relay tests and the named block-device pilots.
-\reviewold{Section~\ref{sec:eval} uses the store to ask when retaining a value saves
-CPU, how much memory it can keep occupied, and what changes when the
-value must cross from one I/O path to another. }%
-\reviewnew{The cache trades the cost of copying a value once against the memory
+The cache trades the cost of copying a value once against the memory
 it occupies on its receive pages. Section~\ref{sec:eval} reports measured
 capacity and send costs, then asks how often a value must be read for
-retention to pay off under a fixed physical memory budget.}
+retention to pay off under a fixed physical memory budget.

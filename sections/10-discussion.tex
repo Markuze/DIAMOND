@@ -27,13 +27,7 @@ after eviction. Preparing the next version in separate storage lets a
 slow client finish reading the old one. Both modes leave the kernel
 responsible for reclaiming the pages.
 
-\paragraph{\reviewold{Remaining work. }%
-\reviewnew{Scope of the prototype.}} \reviewold{The cache comparison under an equal physical
-memory budget is still open. Beyond TCP, validating named UDP on a native
-kernel and the combined block read/write prototype would extend the tests
-in Table~\ref{tab:impl:coverage}. Mapped UDP capture and mapped block I/O
-remain design extensions. }%
-\reviewnew{The virtio-net results establish
+\paragraph{Scope of the prototype.} The virtio-net results establish
 that mapped receive can work without hardware header splitting or flow
 steering. How much payload stays in place on other drivers is open.
 The UDP interface transfers a whole object to one destination. Native
@@ -41,7 +35,7 @@ delivery by name still needs validation. The named block pilots connect
 storage and TCP, but the host's caching policy was unknown. The planned
 storage comparison follows one read through delivery to several clients.
 Mapped datagrams and mapped block reads and writes remain design
-extensions (Table~\ref{tab:impl:coverage}).}
+extensions (Table~\ref{tab:impl:coverage}).
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -50,13 +44,8 @@ extensions (Table~\ref{tab:impl:coverage}).}
 can reuse a completed byte range without mapping pages that may also hold
 other data. With mapped access, a service authorized for the whole I/O
 area can edit records there while kernel control state stays private.
-\reviewold{The same distinction between access and ownership applies to a TCP stream
-range, a UDP datagram or an aligned range on a block device. The cache decides which
-version to serve. The kernel controls the lifetime of its pages, so a
-socket or device can finish using them even after the receiving process
-exits. }%
-\reviewnew{TCP, UDP and block I/O illustrate the same division of responsibility.
+TCP, UDP and block I/O illustrate the same division of responsibility.
 The endpoint determines which bytes an operation can use. The application
 decides which value to publish. The kernel supplies the backing memory
-and reclaims it after the last use, even if the application has exited.}
+and reclaims it after the last use, even if the application has exited.
 \label{body:end}

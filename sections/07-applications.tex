@@ -38,20 +38,15 @@ and forward the whole object unchanged. With the proposed mapped
 capture, a server authorized to map the receive area could edit the
 datagram in place, for example to fill a checksum field before forwarding.
 
-\reviewold{The relay marks this send as the object's last use. Its completion
-says }%
-\reviewnew{The send completion reports} whether the kernel consumed the handle.
-A successful send means the local stack accepted the \reviewold{entire }datagram.
-\reviewold{Retrying a suffix would
-send a different message.} The store can \reviewold{tell the client that the update
-arrived }%
-\reviewnew{confirm delivery} only after the replica acknowledges it.
+The send completion reports whether the kernel consumed the handle.
+A successful send means the local stack accepted the datagram. The
+store can confirm delivery only after the replica acknowledges it.
 
-\reviewnew{Suppose instead that two UDP clients request the same cached value.
+Suppose instead that two UDP clients request the same cached value.
 The store could keep its cached handle, copy the value into application
 memory once with \code{READ\_OBJECT}, and use \code{CREATE} to make a
 reply object for each client. Each reply would copy the value back into
-kernel memory.}
+kernel memory.
 
 \subsection{Block I/O: filling the cache and writing it back}
 \label{sec:named:block}
