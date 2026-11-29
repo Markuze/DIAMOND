@@ -65,7 +65,9 @@ Each entry is one full-speed cache fill. Compaction was off.}
 \end{table}
 
 \paragraph{Planned cache comparison.}
-How many reads of a value pay for keeping its receive pages?
+\reviewold{How many reads of a value pay for keeping its receive pages? }%
+\reviewnew{When does a cache use less CPU by retaining a received value, and
+when does it pay to copy the value once?}
 We will compare the copying, named and mapped caches with a fourth
 server that copies each incoming value once into a compact registered
 pool and serves hits with \sendzc. All four will have the same physical
@@ -78,30 +80,53 @@ For each value size we will vary the number of \code{GET}s per \code{SET},
 first with a working set that fits all four caches, then under eviction
 pressure. All four will receive the same key sequence at each offered
 load. Timing includes capture or copying, eviction and refilling misses
-from the same backing store. A slow reader must get the old value across
-a replacement and a later reader the new one.
+from the same backing store.
+\reviewnew{For both hot and cold keys, we will count how many hits each installed
+version serves before eviction or replacement, including versions with
+zero hits. We will measure the host CPU cost of inserting a value,
+serving a resident hit, and refilling a miss separately.} A slow reader
+must get the old value across a replacement and a later reader the new one.
 
-Figure~\ref{fig:cache} will show the range of reads per write, if any,
+\reviewnew{Both the registered and object caches reuse values on hits. More hits
+amortize the registered cache's initial copy and give greater weight
+to the cost of each send.}
+Figure~\ref{fig:cache} will show \reviewold{the range of reads per write, if any,
 where each object mode uses less host CPU per completed request than
-copying once into the registered pool. Alongside CPU we will report
+copying once into the registered pool. }%
+\reviewnew{which cache
+uses less host CPU per completed request at each read/write mix,
+including cases where the same cache wins throughout.} Alongside CPU we will report
 useful cached bytes, hit rate, completed requests per second, and median
-and 99th-percentile latency. The comparison includes small values and
-infrequent reads, where packing values may pay for the copy.
+and 99th-percentile latency. \reviewold{The comparison includes small values and
+infrequent reads, where packing values may pay for the copy.}
 
 \begin{figure}[tb]
 \centering
 \figplaceholder{1.8cm}{Equal-memory cache comparison pending\\
-Reads per write vs.\ CPU per completed request\\
+\reviewold{Reads per write vs.\ CPU per completed request }%
+\reviewnew{CPU per completed request vs.\ offered reads per write}\\
 Hit rate and 99th-percentile latency}
-\caption{Planned cache comparison at a common load. Each value size and
-working set gets its own curves for the four caches.}
+\caption{Planned cache comparison at a common load. \reviewold{Each value size and
+working set gets its own curves for the four caches. }%
+\reviewnew{Each panel compares the four caches for one value size and working
+set. They receive the same requests and may achieve different hit rates.}}
 \label{fig:cache}
 \end{figure}
 
-To measure the value of writable access, the mapped, copying and compact
+\reviewold{To measure the value of writable access, the mapped, copying and compact
 registered-buffer caches will compute and fill the same checksum on each \code{SET}
 before publishing the new version. The mapped server will edit the
-received bytes in place. The other two will edit their compact copies.
+received bytes in place. The other two will edit their compact copies. }%
+\reviewnew{For the edit workload, a raw-slot cache and a mapped-object cache will
+use the same driver and equal-sized receive areas. Both will fill the
+checksum on arrival, serve repeated \code{GET}s from those bytes and
+publish a fresh version on replacement. The copying and compact
+registered caches can compute the checksum while copying. All four
+will use the same physical memory budget and request trace.}
+\reviewnew{The raw cache will index the received ranges and return a slot only
+when no cached value needs it and every send using it has reported
+buffer reuse. On eviction or replacement the object cache will release
+the handle and leave page return to the kernel.}
 We will verify identical replies and compare CPU per request and tail
 latency for both edited and unchanged records at the same load.
 \todom{Add matched cache capacity and request results by value size and
@@ -153,7 +178,11 @@ from \code{SET} to \code{GET}. For capture, the copying, named and mapped
 receivers will retain the same stream range. We will record the bytes
 each capture returns because TCP can split or combine sender writes.
 For each receive layout we will report the fraction of payload bytes
-retained in place and the fraction copied. We will repeat capture on
+retained in place and the fraction copied. \reviewnew{In separate traces of
+ordinary multi-socket traffic, we will report how often a receive page
+holds data for several sockets at once, what fraction of payload bytes
+lie on such pages and how many of those bytes named capture retains in
+place.} We will repeat capture on
 a second receive driver after adding support for the mapped area, and
 identify the changes that driver requires.
 Raw-slot and discard tests will show the cost of acquiring a buffer or
@@ -172,6 +201,8 @@ After the last delivery we will continue counting CPU until outstanding
 notifications and buffer returns have drained. We will report the CPU
 used in that final interval separately, along with the notification
 count and the kernel reclaimer's CPU time.
+\reviewnew{The end-to-end difference includes both the cost of sending and
+the cost of returning buffers.}
 Small request/reply tests will compare latency and relay
 CPU per completed exchange, with a direct connection as a reference.
 A planned F-Stack comparison will run the same relay over user-space TCP
@@ -197,9 +228,20 @@ With a slow TCP reader, we will trace a multi-page mapped value after
 the relay releases the handle and the send finishes queueing. When TCP
 holds only the tail, we will count both the pages it still needs and the
 pages held solely by the object.
-We will measure how long those pages remain unavailable to the driver
-and compare a second flow's delivered rate with and without the slow
-reader in the same receive area.
+We will measure how long those pages remain unavailable to the
+driver\reviewold{ and compare a second flow's delivered rate with and
+without the slow reader in the same receive area}.
+
+\reviewnew{We will repeat the edited-value workload with mapped objects and
+raw slots, using the same area size. A client will send requests at a
+fixed rate to an unrelated service on an ordinary TCP socket. We will
+retain values for a slow reader until the area runs out of buffers, then
+evict the values and let the reader drain. We will count ordinary pages
+allocated as fallback, bytes copied into the area and failed mapped
+receives. For the unrelated service we will compare goodput,
+99th-percentile latency and retransmissions with a run without
+the slow reader. As the reader drains, we will track when slots become
+available again and whether the other service returns to its baseline.}
 An independent protection test changes header bytes in the mapping after
 the kernel takes its private copy and checks which bytes the stack uses.
 We will also audit how the driver and stack obtain the control fields
