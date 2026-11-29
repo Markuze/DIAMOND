@@ -21,14 +21,11 @@ On a \code{GET}, either backend constructs the response header and sends
 the selected version by handle.
 
 Consider a \code{GET} that found the old version just before the index
-changed. \reviewold{The server takes a reference to the old version when it prepares the
-reply and holds it through send completion. This keeps the handle valid
-even if the index changes before the kernel looks it up. }%
-\reviewnew{At lookup the server takes an application reference to the old value
+changed. At lookup the server takes an application reference to the old value
 under the index lock. Evicting or replacing the value drops the index's reference immediately.
 Each outstanding reply keeps its own reference through send completion,
 so its handle stays valid even if the kernel looks it up after eviction.
-The library schedules \code{FREE} when the last application reference drops.} A slow send can
+The library schedules \code{FREE} when the last application reference drops. A slow send can
 resume partway through the old value while a second client reads the
 new one. The mapped server must prepare the replacement in distinct
 storage because TCP may retransmit bytes from the old record after

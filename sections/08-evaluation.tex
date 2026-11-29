@@ -81,14 +81,12 @@ still held by sockets or awaiting reclamation after eviction. A page
 shared by several requests counts once. We will measure peak use, including ordinary fallback pages,
 and report configurations that exceed the budget separately.
 
-\reviewold{Our main comparison will replay one held-out trace with mixed
-value sizes, hot and cold keys, and bursts of requests. }%
-\reviewnew{On the final build we will replay one held-out trace with mixed value
+On the final build we will replay one held-out trace with mixed value
 sizes, hot and cold keys, and bursts of requests. We will identify its
 source or, for a generated trace, give the generator and its settings.
 We will group values by size and report how many reads each version
 receives before the next write to its key or the end of the trace,
-including versions never read.} With their
+including versions never read. With their
 configurations fixed, the four caches will see the same arrivals and
 refill misses from the same backing store. We will compare host CPU per
 successful request, hit rate and 99th-percentile latency.
@@ -100,10 +98,8 @@ load. Timing includes capture or copying, eviction and refilling misses
 from the same backing store.
 For both hot and cold keys, we will count how many hits each installed
 version serves before eviction or replacement, including versions with
-zero hits. \reviewold{We will measure the host CPU cost of inserting a value,
-serving a resident hit, and refilling a miss separately. }%
-\reviewnew{We will report host CPU time separately for inserts, resident hits and
-miss refills, along with the elapsed time to fetch a value on a miss.} A slow reader
+zero hits. We will report host CPU time separately for inserts, resident hits and
+miss refills, along with the elapsed time to fetch a value on a miss. A slow reader
 must get the old value across a replacement and a later reader the new one.
 
 Both the registered and object caches reuse values on hits. More hits
@@ -145,16 +141,14 @@ All five
 will use the same physical memory budget and request trace.
 The raw cache will index the received ranges and return a slot only
 when no cached value needs it and every send using it has reported
-buffer reuse. \reviewold{On eviction or replacement the object cache will release
-the handle and leave page return to the kernel. }%
-\reviewnew{On eviction or replacement the object cache will drop the index's
+buffer reuse. On eviction or replacement the object cache will drop the index's
 reference. Outstanding replies keep their references as in
-\S\ref{sec:named:send}, and the kernel returns the pages.}
+\S\ref{sec:named:send}, and the kernel returns the pages.
 We will verify identical replies and compare CPU per request and tail
 latency for both edited and unchanged records at the same load.
 \todom{Add matched cache capacity and request results by value size and
 worker count. Include metadata, reserved memory, slow readers and
-CPU-local recycling. \reviewnew{Include trace provenance, reuse by value size and refill cost.}}
+CPU-local recycling. Include trace provenance, reuse by value size and refill cost.}
 
 Under the same conditions, we will run the mapped-object cache
 twice. Both versions will compute the checksum directly over the mapped
@@ -223,13 +217,13 @@ will send prepared data and, separately, captured values with their
 original fragmentation. The baselines are copying, per-send pinning
 and a pre-registered source, at matched batching and depth.
 
-\reviewnew{In a separate run for each mode we will trace payload from the
+In a separate run for each mode we will trace payload from the
 relay's receive buffers to its transmit driver. Of the unique stream
 bytes verified at the sink, we will report the fraction that stayed on
 their original receive pages throughout, including retransmissions. We
 will report payload bytes copied on receive and on transmit. Payload
 copied alongside a header counts toward those totals. Protocol-header
-bytes have their own count.}
+bytes have their own count.
 
 For unchanged forwarding, the named, mapped-object, copying and pipe
 relays will preserve byte order and backpressure. A raw-slot relay will
@@ -251,7 +245,7 @@ retain the input~\cite{fstack}.
 \todom{Populate the TCP panels by size and worker count. Report fallback
 copies, achieved rates and uncertainty. Add the supported-NIC and F-Stack
 comparisons with byte checks, hardware and polling policy.
-\reviewnew{Add the relay's copy-free fraction in each mode and the idle-mapper control.}}
+Add the relay's copy-free fraction in each mode and the idle-mapper control.}
 \todom{Insert TCP request/reply results at common loads. Vary message size
 and client concurrency independently.}
 
@@ -272,12 +266,12 @@ pages held solely by the object.
 We will measure how long those pages remain unavailable to the
 driver.
 
-\reviewnew{To measure what enabling the area costs an ordinary service,
+To measure what enabling the area costs an ordinary service,
 we will run identical TCP requests on the same driver with the area
 disabled and with it enabled but the mapper idle. Both runs will use
 ordinary sockets and ample receive capacity. At the same offered load
 and CPU placement, we will compare host CPU time per delivered GB,
-goodput and 99th-percentile request latency.}
+goodput and 99th-percentile request latency.
 
 We will repeat the edited-value workload with mapped objects and
 raw slots, using the same area size. A client will send requests at a
@@ -322,7 +316,7 @@ the group's charge and each area's resident pages through final release.
 This will give the peak combined footprint during replacement.
 \todom{Add the private-header and buffer-reclamation checks, including
 exhaustion, cross-CPU returns and teardown with outstanding references.
-\reviewnew{Include the two-service trace through final page release.}}
+Include the two-service trace through final page release.}
 
 \subsection{UDP: delivering an update to a replica}
 \label{sec:eval:udp}
@@ -385,13 +379,11 @@ several clients from the same read. Named mode will reuse its handle.
 The baseline will reuse a registered direct-I/O buffer with \sendzc.
 The proposed mapped path will join this comparison once implemented.
 We will verify each client's bytes, match record sizes and queue depths,
-and report device bytes read alongside CPU per delivered GB. \reviewold{In a separate multi-client check, we will stall one reader and evict
-the entry once every send holds a reference. }%
-\reviewnew{In a separate multi-client check, we will stall one reader and evict
+and report device bytes read alongside CPU per delivered GB. In a separate multi-client check, we will stall one reader and evict
 the key after every reply has looked up the old value. The server will
 log eviction, send completions and the library's \code{FREE} request.
 A kernel trace will record when each send actually acquired its own
-reference.} When the reader resumes,
+reference. When the reader resumes,
 it must receive the original bytes without another device read. We
 will trace the object's pages through release and record when the last
 reuse notification allows the registered cache to refill its buffer.
