@@ -64,7 +64,8 @@ sockmap~\cite{sockmap}
 IO-Lite~\cite{iolite}
   & Read-only shared buffers; retained slices
   & Modified OS buffering and drivers
-  & Choose access rights before receive placement \\
+  & \reviewold{Choose access rights before receive placement}
+\reviewnew{Copy-free receive needs the reader set before placement} \\
 PASTE~\cite{paste}
   & Stores and resends received values in mapped buffers
   & netmap extension and driver support

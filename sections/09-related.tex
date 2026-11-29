@@ -2,14 +2,24 @@
 \label{sec:related}
 
 \paragraph{Sharing a retained value.} Fbufs shared I/O buffers across
-protection domains through mappings~\cite{fbufs}. IO-Lite shared immutable
+protection domains through mappings~\cite{fbufs}. \reviewold{IO-Lite shared immutable
 buffers across applications, networking and the file cache. It supported
 sub-page slices, but the pool chosen at allocation determined who could
-read the page~\cite{iolite}. PASTE's key-value store retained received
-buffers and reused them for replies~\cite{paste}. In \sys, the kernel can
+read the page~\cite{iolite}.}
+\reviewnew{IO-Lite shared immutable buffers across applications, networking
+and the file cache, and reclaimed them by reference count. A slice could
+describe part of a page, but the buffer pool determined who could read
+the page. For copy-free receive, the driver inspected packet headers to
+choose a pool for the stream~\cite{iolite}.}
+PASTE's key-value store retained received
+buffers and reused them for replies~\cite{paste}. \reviewold{In \sys, the kernel can
 grant access after the network stack selects a socket. The named handle
 covers the completed range even when its pages also contain unrelated
-bytes.
+bytes.}
+\reviewnew{In \sys, a byte range is also the unit of named access. If
+two sockets receive data on the same page, each service can retain its
+own bytes by handle. If the page belongs to a mapped I/O area, a
+process authorized for that area can edit both ranges.}
 
 For file data, \sendfile can serve the same range to several clients using
 independent offsets~\cite{sendfileapi}. For pipe data, \splice preserves
@@ -29,9 +39,12 @@ In \sys the driver provides buffers and the kernel
 keeps the header copies it parses in private memory. That choice extends
 writable receive to devices without hardware header splitting. It incurs the
 work of copying headers, and the mapper is trusted with the whole area.
-If a send still holds the pages after the application releases its handle,
+\reviewold{If a send still holds the pages after the application releases its handle,
 the kernel keeps them through retransmission and returns them to the
-driver after their last use.
+driver after their last use.}
+\reviewnew{For a sent mapped object, the kernel waits until all its pages
+are clear of outside references before releasing the object's hold on the
+receive buffers (\S\ref{sec:mapped:recycle}).}
 
 \paragraph{Reusing data across storage and networking.} A registered
 application buffer can supply both direct I/O and zero-copy TCP

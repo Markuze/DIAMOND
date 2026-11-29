@@ -5,9 +5,11 @@ borrow application pages that must remain unchanged until I/O finishes.
 Others rely on network hardware to isolate received payload.
 
 We present \sys, a Linux architecture for reusing kernel-owned buffers.
-\sys reverses the direction of buffer lending. The kernel recycles
+\sys reverses the direction of buffer lending. \reviewold{The kernel recycles
 each page after its last use, giving it a lifetime \emph{independent} of
-any single process. A packet can remain
+any single process.}
+\reviewnew{The kernel decides when to recycle each buffer, giving it a lifetime
+\emph{independent} of any single process.} A packet can remain
 queued for one service after the process that mapped its pages exits.
 \emph{Named} mode lets an unprivileged application retain and send a
 byte range by handle without mapping its pages. \emph{Mapped} mode

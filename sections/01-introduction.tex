@@ -28,8 +28,10 @@ block read that filled it, and a reply can outlive the cache entry.
 Once a send has acquired its own reference, the store can release the
 handle. TCP can still retransmit the old value.
 The store can exit without waiting for a reuse notification or
-returning a buffer. When TCP drops the last reference, the kernel
-recycles the pages.
+returning a buffer. \reviewold{When TCP drops the last reference, the kernel
+recycles the pages.}
+\reviewnew{The kernel handles recycling after TCP and any other users release
+the pages.}
 
 \paragraph{Named mode.} When the store needs only the key, it can retain
 the value and send it by handle. If a field in the value selects a
@@ -55,11 +57,17 @@ store must preserve bytes that an outstanding send or write still uses.
 
 IO-Lite shared immutable buffers across I/O paths, and PASTE showed how
 a key-value store could retain a received buffer and send it
-again~\cite{iolite,paste}. In \sys, the kernel can choose where to place
+again~\cite{iolite,paste}. \reviewold{In \sys, the kernel can choose where to place
 incoming bytes before it knows which application will receive them.
 Once the endpoint identifies a completed range, a handle can name just
 those bytes. An application with authority over the whole area can also
-access them in place. TCP, UDP and block I/O retain their own rules for
+access them in place.}
+\reviewnew{To receive without copying, IO-Lite had to identify the stream
+before choosing a pool shared by that stream's readers. In \sys the driver
+can place the payload before the stack selects a socket. Named mode
+then gives the recipient a handle to its completed range. A writable
+mapping requires separate authority over the whole I/O area.}
+TCP, UDP and block I/O retain their own rules for
 what constitutes a completed range and which operations may use it.
 
 Our Linux prototypes expose the object interface through \iouring.
