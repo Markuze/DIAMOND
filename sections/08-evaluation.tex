@@ -70,7 +70,7 @@ Each entry is one full-speed cache fill. Compaction was off.}
 Retaining a value on its receive pages can save a copy on \code{SET}.
 If fewer values fit in the cache, a later \code{GET} may cost another
 device read. Which choice uses less CPU over the same requests? Our main
-end-to-end baseline will copy \reviewold{each value }\reviewnew{each incoming \code{SET} value} once into a compact registered
+end-to-end baseline will copy each incoming \code{SET} value once into a compact registered
 pool and serve hits with \sendzc. We will compare it with the copying,
 named and mapped caches. All four will have the same physical
 memory budget and eviction policy. We will fix the budget up
@@ -88,13 +88,12 @@ We will group values by size and report how many reads each version
 receives before the next write to its key or the end of the trace,
 including versions never read. With their
 configurations fixed, the four caches will see the same arrivals and
-refill misses from the same backing store. \reviewold{We will compare host CPU per
-successful request, hit rate and 99th-percentile latency. }%
-\reviewnew{On a miss, the registered cache will read directly into the
+refill misses from the same backing store.
+On a miss, the registered cache will read directly into the
 entry it will serve whenever alignment and space permit. For each cache
 we will report where the read lands and how many bytes the device reads.
 Any staging buffer counts toward peak memory and any copy toward refill
-CPU time, including for the mapped cache while direct mapped reads are pending.}
+CPU time, including for the mapped cache while direct mapped reads are pending.
 
 For each value size we will vary the number of \code{GET}s per \code{SET},
 first with a working set that fits all four caches, then under eviction
@@ -107,13 +106,11 @@ zero hits. We will report host CPU time separately for inserts, resident hits an
 miss refills, along with the elapsed time to fetch a value on a miss. A slow reader
 must get the old value across a replacement and a later reader the new one.
 
-Both the registered and object caches reuse values on hits. \reviewold{More hits
-amortize the registered cache's initial copy and give greater weight
-to the cost of each send. }%
-\reviewnew{For a value received on \code{SET}, each hit spreads the cost
-of the registered cache's initial copy over one more reply.}
+Both the registered and object caches reuse values on hits.
+For a value received on \code{SET}, each hit spreads the cost
+of the registered cache's initial copy over one more reply.
 Figure~\ref{fig:cache} will show whether either mode uses less CPU per
-successful request than \reviewold{copying once into registered memory }\reviewnew{the registered cache}, and how
+successful request than the registered cache, and how
 that comparison varies with value size, reads per write and eviction
 pressure. We will report the outcome even if one cache wins throughout. Alongside CPU we will report
 useful cached bytes, hit rate, completed requests per second, and median
@@ -121,20 +118,19 @@ and 99th-percentile latency.
 Each offered request will count once as a success, failure or
 timeout. We will count retries separately. CPU per completed request
 will include work on all attempts divided by the number of successful
-replies. \reviewold{Latency for those replies starts at the first attempt. }%
-\reviewnew{Before replay we will set a common deadline and a target
+replies.
+Before replay we will set a common deadline and a target
 fraction of requests that must meet it. We will time each request from
 its scheduled arrival through the client's first successful reply,
 including retries. At each offered load we will report the fraction of
 all requests answered on time and flag any cache that misses the target
-when comparing CPU costs.}
+when comparing CPU costs.
 
 \begin{figure}[tb]
 \centering
 \figplaceholder{1.8cm}{Equal-memory cache comparison pending\\
 CPU per successful request on the mixed trace\\
-Hit rate and 99th-percentile latency%
-\reviewnew{\\On-time replies per offered request and refill cost}}
+Hit rate and 99th-percentile latency\\On-time replies per offered request and refill cost}
 \caption{Planned cache comparison at a common load. The first panel shows the mixed trace.
 The remaining panels vary reads per write for each value size and working
 set. All four caches receive the same requests and may achieve different hit rates.}

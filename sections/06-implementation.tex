@@ -45,10 +45,10 @@ Section~\ref{sec:eval} reports the performance experiments.}
 \end{table}
 
 \paragraph{Socket and device paths.} The TCP collector claims exclusive
-access to the receive stream. \reviewnew{In either mode, it cannot attach
+access to the receive stream. In either mode, it cannot attach
 if kernel TLS or a BPF socket map has taken over that stream. The store
 parses plaintext TCP commands. A front end could terminate TLS and forward
-those commands over a separate connection.} On a \code{SET}, it obtains the value's
+those commands over a separate connection. On a \code{SET}, it obtains the value's
 bytes through \code{tcp\_read\_sock}. We tested named capture with the
 stock virtio-net driver. For mapped capture, we modified that driver to
 draw receive buffers from the dedicated area and snapshot device control
