@@ -3,12 +3,11 @@
 \section{A Key-Value Store across I/O Paths}
 \label{sec:apps}
 
-Suppose a client replaces the value for a key while another client is still
-reading the old version. Our TCP key-value server implements this case in
-both modes. Extending the store to forward small updates to a replica or
-write them to storage raises a second question. When can the store tell
-the client that an update has reached its destination?
-Table~\ref{tab:impl:coverage} identifies the components tested for each path.
+A \code{SET} can change what the next reader sees while an earlier
+reader is still receiving the old value. Our TCP server handles this
+case in both modes. Extending the store to replicate an update over UDP
+or persist it on a block device raises another question. When can the
+server acknowledge the update?
 
 \subsection{TCP: replacing a value during a read}
 \label{sec:named:capture}
@@ -16,35 +15,34 @@ Table~\ref{tab:impl:coverage} identifies the components tested for each path.
 
 The server parses the key and length from a \code{SET} command, captures
 exactly that many bytes, and checks the trailing delimiter before changing
-the index. A named server can do all three without examining the value.
-On a \code{GET}, it constructs the short response header and sends the
-value by handle. A server using mapped capture has the same parser and
-index. If its record format includes a checksum field, it can also compute
-and fill that field in place before making the new record visible.
+the index. In named mode the server leaves the value untouched. A mapped
+server could also fill a checksum field in place before publishing it.
+On a \code{GET}, either backend constructs the response header and sends
+the selected version by handle.
 
 Consider a \code{GET} that found the old version just before the index
-changed. The server holds a reference for the reply as soon as it prepares
-the send. This covers the interval before the kernel has looked up the
-handle. If the client reads slowly, its send keeps its position in the
-old value. A second client can already read the new one. The mapped server
-must prepare the replacement in distinct storage because TCP may
-retransmit bytes from the old record after the send completes.
+changed. The server takes a reference to the old version when it prepares the
+reply and holds it through send completion. This keeps the handle valid
+even if the index changes before the kernel looks it up. A slow send can
+resume partway through the old value while a second client reads the
+new one. The mapped server must prepare the replacement in distinct
+storage because TCP may retransmit bytes from the old record after
+the send completes.
 
 \subsection{UDP: forwarding an update to a replica}
 \label{sec:named:udp}
 
 Suppose a small update fits in one datagram and its first byte selects
 the replica. The named relay can copy out that byte, choose the destination,
-and send the whole object with its contents intact. Its tests exercise
-this routing decision with simulated kernel completions. With the proposed
-mapped capture, a trusted server could also fill a reserved checksum
-field in place before forwarding the datagram to the same replica.
+and forward the whole object unchanged. With the proposed mapped
+capture, a server authorized to map the receive area could edit the
+datagram in place, for example to fill a checksum field before forwarding.
 
-Here each update is forwarded once. The UDP send takes the whole object
-on its last use, and the completion tells the sender whether it consumed
-the handle. Success means the local stack accepted the entire datagram.
-Retrying a suffix would send a different message. To confirm replication
-to a client, the store needs an acknowledgment from the replica.
+The relay marks this send as the object's last use. Its completion
+says whether the kernel consumed the handle. A successful send means
+the local stack accepted the entire datagram. Retrying a suffix would
+send a different message. The store can tell the client that the update
+arrived only after the replica acknowledges it.
 
 \subsection{Block I/O: filling the cache and writing it back}
 \label{sec:named:block}
@@ -62,6 +60,6 @@ deliver the bytes in shorter fragments. One named prototype packs them
 into suitable pages after capture. Another copies them into such pages as
 they arrive. With a mapped write, the server could prepare a record in
 compatible pages and keep its contents stable through device completion.
-A failed write may have changed part of the destination. If a client
-requires a durable update, an ordinary write completion may be too early
-to acknowledge it. Data in a volatile device cache still needs a flush.
+A failed write can leave a partial record on the device. Even a
+successful write can leave data in a volatile device cache. The server
+must flush those bytes before it can promise the client durability.

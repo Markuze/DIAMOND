@@ -92,25 +92,19 @@ identifies the implemented paths.}
 \label{sec:borrowing:services}
 \label{sec:borrowing:gap}
 
-On a TCP connection the server learns the value's length from the
-\code{SET} request. The first and last pages of the value can contain
-other bytes. Even a UDP datagram, whose boundary the socket supplies, need
-not occupy a page of its own. A byte range is therefore a useful unit
-of access. The kernel can check a request against the range wherever the
-bytes happen to lie. Mapping exposes whole pages. Linux's read-only TCP
-remapping interface accepts suitably aligned, full payload pages. The
-server must consume the other bytes by another path~\cite{tcpmmap}. Hardware-assisted
-\recvzc instead places selected flows' payload in designated receive
-buffers~\cite{zcrx}.
+A TCP value can start or end partway through a page. Even a complete UDP
+datagram can share a page with other data. A checked byte range can
+expose just the value. A mapping exposes whole pages. Linux's read-only
+TCP remapping therefore accepts suitably aligned, full payload pages~\cite{tcpmmap}.
+Hardware-assisted \recvzc directs selected flows' payload to designated
+buffers as packets arrive~\cite{zcrx}.
 
-The index also needs a name that works on a later \code{GET}. If the value
-lives in a file, its offset and length suffice for repeated
-\sendfile requests~\cite{sendfileapi}. For bytes received from a socket,
-\splice can move data through a bounded pipe and \code{tee} can duplicate
-its references. A pipe supplies its next bytes in order, so retaining pipe
-data alone does not give the index random access to individual
-values~\cite{spliceapi}. PASTE's key-value store kept the received buffer
-as the value and sent from it again~\cite{paste}.
+A later \code{GET} also needs a way to locate one value among many. A
+file offset and length serve this purpose for \sendfile~\cite{sendfileapi}.
+A pipe can retain received bytes and \code{tee} can duplicate their
+references, but the pipe supplies those bytes in order~\cite{spliceapi}.
+PASTE's key-value store kept the received buffer itself as the value and
+sent from it again~\cite{paste}.
 
 \subsection{Costs depend on the interface}
 \label{sec:borrowing:costs}
@@ -120,9 +114,7 @@ read an aligned range directly into a registered application buffer and
 send from it on later hits~\cite{openapi,sendzcdoc}. Registration amortizes
 the cost of pinning across requests but keeps the pool pinned even when
 some entries are idle. Default \sendzc and \msgzc pin pages on each send
-that uses their zero-copy path~\cite{msgzerocopy,sendzcdoc}. Retaining a
-kernel page avoids an application-page pin, but a small value can still
-keep a whole page resident.
+that uses their zero-copy path~\cite{msgzerocopy,sendzcdoc}.
 
 \paragraph{Making room for new input.} Several \code{GET}s can send from
 one unchanged buffer concurrently. Before the cache refills that buffer,

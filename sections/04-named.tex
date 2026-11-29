@@ -1,25 +1,23 @@
 \section{Named Mode: Access by Handle}
 \label{sec:named}
 
-A key-value server can serve a cached value many times without inspecting
-its contents. In named mode it registers an object store on an \iouring
-ring and keeps a handle alongside each key. An unprivileged server can
-copy out a field or submit the value for I/O. The handle gives read-only
-access to the object's bytes even when its pages also contain parts of
-other records.
+An unprivileged key-value server can serve a cached value without
+copying it into the application. The server registers an object store
+on an \iouring ring and keeps a handle alongside each key. The handle
+gives read-only access to the value even when its pages also contain
+parts of other records.
 
 \subsection{Serving a cached value}
 \label{sec:named:interface}
 
 On a TCP \code{SET}, the server reads the key and value length, then
-captures that many bytes from the stream. Two clients can now issue a
-\code{GET} for the same value. Each send tracks its own position, so one
-client can drain its reply while the other client's socket is full.
+captures that many bytes as an object. Each subsequent \code{GET} can
+send the value by handle and make progress independently of other sends.
 
 With UDP, the server can capture the whole request and copy out just the
-key. The reply must fit in one datagram. The current UDP interface takes a
-whole object and consumes its handle on transfer, so the server uses a
-separate reply object to keep the cached value available for later requests.
+key. The UDP interface targeted by the relay takes a whole reply object
+and consumes its handle on transfer. To keep serving the cached value,
+the server needs a separate reply object.
 On a cache miss, an aligned block read supplies a handle once the entire
 range is ready. To write a cached record back, the server submits the whole
 object if its length and layout meet the device's requirements.
@@ -49,10 +47,8 @@ Sharing a store grants access to its objects and capacity. At lookup the
 kernel checks the handle's generation, so a handle left over from an
 eviction cannot name a new value in the same slot. It also checks each
 requested byte range. The caller separately needs permission to use the
-socket or the configured window on the block device. Ordinary named
-socket capture works with existing drivers and requires no device
-registration. TCP and raw-device prototypes have exercised named I/O.
-The named UDP relay has run with simulated completions (\S\ref{sec:impl}).
+socket or the configured window on the block device. Named socket capture
+uses the ordinary network driver and requires no device registration.
 
 \subsection{Backing pages and memory limits}
 \label{sec:named:memory}
@@ -64,13 +60,12 @@ the device accepts.
 
 A small value straddling two receive buffers can keep both resident. Two
 adjacent values can also share one page, but each needs a segment for its
-part of that page. The store therefore limits both the number of objects
-and the number of buffer references (\S\ref{sec:lending:cost}). The
-configured byte limit divided by the page size gives the base segment
-count. Each pool adds four batches per possible CPU for locally cached
-entries (\S\ref{sec:impl}). Registration charges the registrant's memory
-control group up front. Store-owned buffers have a separate reservation,
-and a socket accounts separately for pages it still holds after eviction.
+part of that page. Dividing the configured byte limit by the page size
+gives the base segment count. Each pool adds four batches per possible
+CPU for locally cached entries (\S\ref{sec:impl}). Registration charges
+the registrant's memory control group up front. Store-owned buffers have
+a separate reservation, and a socket accounts separately for pages it
+still holds after eviction.
 
 A request that needs an unavailable entry fails immediately. The server
 can evict cold values to make room. Unread TCP bytes stay in the socket,

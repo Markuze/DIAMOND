@@ -1,62 +1,48 @@
 \section{Discussion and Limitations}
 \label{sec:discussion}
 
-\paragraph{How much access does the cache need?} A cache that serves a
-value unchanged can keep it by name. Even when two records share a page,
-the handle gives access only to the bytes of the named record. This works
-on network receive with an ordinary driver.
+\paragraph{Choosing an access boundary.} A service authorized for one
+socket can use named handles to serve its values, even if the device also
+carries other tenants' traffic. In-place edits require a writable
+mapping. Our virtio-net driver supplies the receive queues from one
+kernel-owned area without hardware header splitting or flow steering.
+The mapping keeps kernel control state private but exposes traffic for
+all sockets using those queues. Registration therefore requires network
+administration privilege (\capnetadmin). Offering the same writable
+access to mutually distrustful tenants would require isolating their
+traffic from one another.
 
-A service that edits a record in place needs authority over the entire
-mapped area. Our virtio-net driver draws receive buffers from that area
-without hardware header splitting or flow steering. Software keeps
-kernel control state outside the mapping, but other sockets' traffic can
-occupy the same area. Network administration privilege (\capnetadmin)
-therefore governs registration. Sharing a device among mutually distrustful
-tenants would require keeping each tenant's traffic outside the others'
-writable mappings.
+\paragraph{When is a copy worthwhile?} A short value can keep a whole
+receive page resident. Under the same configured limit, the named cache
+held fewer useful bytes than the copying cache (\S\ref{sec:eval:store}).
+In the mapped cache, pages retained by a slow reader also reduce the
+space available for new arrivals. Copying a value into compact storage
+can free a receive buffer sooner or produce a layout the next device
+accepts. One named block prototype makes this tradeoff by copying TCP
+fragments into device-compatible pages on arrival.
 
-\paragraph{The cost of keeping a value.} A short value can keep an entire
-receive page resident. This cost limited the useful payload in the named
-cache under a fixed configured budget (\S\ref{sec:eval:store}). In mapped
-mode a slow reader can keep pages in use after eviction, leaving fewer
-buffers for new arrivals. A copy can also make a record usable at its
-next destination. TCP can send a value in fragments that a block device
-cannot accept for a write. One named ingest prototype copies those bytes
-into device-compatible pages as they arrive.
+Writable access brings a further constraint. A mapper must preserve a
+published version for as long as a send or write uses its bytes, even
+after eviction. Preparing the next version in separate storage lets a
+slow client finish reading the old one. Both modes leave the kernel
+responsible for reclaiming the pages.
 
-\paragraph{Replacing a live record.} Eviction removes the old value from
-the index. Once every pending send of that value has acquired its own
-reference, the cache can release the handle and the sends can finish.
-A named handle gives its holder no way to modify the old version. A
-mapper can fill a checksum field before publishing the new version, but
-editing the old bytes could change what TCP retransmits to a slow client.
-Preparing the replacement in separate storage preserves both versions.
-In either mode the kernel decides when the old pages can hold new input.
-
-\paragraph{What remains to establish.} The TCP measurements isolate
-named sends and mapped-object forwarding. A comparison of the two caches
-under the same physical-memory budget with slow readers remains open.
-The named UDP relay passed routing tests with simulated completions and
-still needs native end-to-end validation. Named block pilots checked read
-data at the TCP client and verified writes by reading the device back.
-The combined read/write revision still needs validation. Mapped UDP capture
-and mapped block I/O are proposed extensions (Table~\ref{tab:impl:coverage}).
+\paragraph{Remaining work.} The cache comparison under an equal physical
+memory budget is still open. Beyond TCP, validating named UDP on a native
+kernel and the combined block read/write prototype would extend the tests
+in Table~\ref{tab:impl:coverage}. Mapped UDP capture and mapped block I/O
+remain design extensions.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-\sys reverses the direction of buffer lending. The kernel keeps the I/O
-pages and lends access to the bytes they hold. A checked handle lets an
-unprivileged cache serve a value without mapping it. A cache authorized
-to map the dedicated I/O area can also edit those bytes in place.
-Keeping the writable pages separate from kernel control state lets a
-supporting network driver provide that access without special hardware.
-
-The common object leaves each endpoint's contract intact. TCP can queue
-part of a value and resume later. A UDP send submits a whole datagram.
-A block write holds a compatible record through device completion.
-Across all three, the cache decides which version to serve, while the
-kernel controls the lifetime of its pages. A socket or device can keep
-those pages alive after the handle is released, even if the process
-that received it has exited.
+\sys reverses the direction of buffer lending. With named access, a cache
+can reuse a completed byte range without mapping pages that may also hold
+other data. With mapped access, a service authorized for the whole I/O
+area can edit records there while kernel control state stays private.
+The same distinction between access and ownership applies to a TCP stream
+range, a UDP datagram or an aligned range on a block device. The cache decides which
+version to serve. The kernel controls the lifetime of its pages, so a
+socket or device can finish using them even after the receiving process
+exits.
 \label{body:end}

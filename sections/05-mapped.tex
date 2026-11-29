@@ -1,11 +1,10 @@
 \section{Mapped Mode: Segregated I/O Memory}
 \label{sec:mapped}
 
-Suppose the key-value server stores a checksum with each value. On a
-\code{SET}, mapped mode lets it compute the checksum over the received
-bytes and fill the checksum field in place. It indexes the record by
-handle as before. When capture can retain the receive buffers, later
-TCP \code{GET}s can send from the pages where the value arrived.
+Mapped mode lets the key-value server receive, process and send an
+eligible value in the same pages. For example, the server can fill a
+checksum field on \code{SET}, index the record by handle and serve later
+TCP \code{GET}s without copying the payload.
 
 \subsection{What the mapping exposes}
 \label{sec:mapped:segregation}
@@ -43,19 +42,17 @@ locked-memory allowance.
 \label{sec:mapped:objects}
 
 The server binds its object store to the area. Given a captured TCP
-value's handle, it can look up the offsets and lengths of the pieces in
-stream order. This lets it compute the checksum even when the value
-spans several buffers. Capture retains eligible fragments and copies
-other readable fragments into the area so that the whole value is
-accessible. Objects created from application memory can remain unmapped.
+value's handle, it can look up the offsets and lengths of all its pieces
+in stream order. Eligible fragments stay in their receive buffers. The
+kernel copies other readable fragments into the area to make the whole
+value accessible. Objects created from application memory can remain
+unmapped.
 
-Mapped UDP capture and mapped block I/O are proposed extensions.
-A server forwarding a \code{SET} to a replica could fill the checksum
-field in the received UDP datagram and send the whole message on its
-last use. On a cache miss, a block read could fill device-compatible
-pages in the area. The server could verify the record there before
-serving it, or submit a compatible record for writeback. Reading or
-writing the device would still require permission for the block range.
+Mapped UDP capture would let the server edit a whole datagram before
+forwarding it to a replica. Mapped block I/O would let it inspect a
+record in the pages filled by the device, or submit a compatible record
+for writeback. Both are proposed extensions. A mapped block operation
+would still require permission for the device range.
 
 The server finishes edits before publishing a record. If an earlier
 send or write still uses a value, a replacement needs a new object.

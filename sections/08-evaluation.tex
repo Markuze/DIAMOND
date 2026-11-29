@@ -5,30 +5,22 @@
 \section{Evaluation}
 \label{sec:eval}
 
-A cache hit saves a device read. What does it cost to deliver the value
-already in memory, and how much memory stays occupied if a client reads
-slowly? For the store in \S\ref{sec:apps}, these questions arise on every
-\code{GET}. On a \code{SET}, the store might also forward the record to
-a replica or write it back to a block device. We examine CPU cost and
-useful throughput alongside what each path requires of the application,
-driver and device.
-
-We report TCP measurements of named sends, mapped-object forwarding and
-cache capacity. The UDP tests cover relay behavior. The block pilots
-timed named reads and writes against registered buffers and checked
-their contents in separate runs. Table~\ref{tab:impl:coverage} gives
-the implementation status. The figures below reserve space for the
-planned performance comparisons.
+A cache hit avoids a device read, but serving a value still consumes
+memory between requests and CPU time on each reply. We measured TCP
+cache capacity, named sends and mapped-object forwarding. The UDP tests
+exercise relay behavior. The block pilots timed named transfers against
+registered buffers and checked the data in separate runs. The figures
+show the comparisons for which results are pending.
 
 \subsection{Method}
 \label{sec:eval:method}
 
 The TCP tests ran on cloud VMs with virtio-net. Forwarding tests used
 separate machines for the source, relay and sink.
-We pair host CPU-seconds per GB of useful data with the achieved
-delivery rate. CPU covers the whole machine under test, including
-interrupt handling and buffer reclamation. On a saturated link, two
-paths can deliver the same throughput at different CPU costs.
+We report host CPU-seconds per delivered GB alongside the achieved
+delivery rate. CPU time includes interrupt handling and buffer
+reclamation across the host. It can distinguish paths that both
+saturate the link.
 
 For the planned comparisons, each implementation will process the same
 requests at the same sizes, batching and queue depth. We will match
@@ -45,13 +37,12 @@ interrupt placement, repetitions and uncertainty for each comparison.}
 \label{sec:eval:retention}
 \label{sec:eval:planned}
 
-\paragraph{Capacity observed.} We filled the copying and named TCP
-caches under the same configured memory limit. Across the tested value
-sizes, the named cache retained fewer useful bytes. The copying cache
-charged each value for its bytes and metadata. The named cache charged
-for the receive buffers backing the value, so even a short value could
-keep a whole page resident. This experiment measured how much
-each cache could hold under its accounting rules.
+\paragraph{Capacity under a configured limit.} We filled the copying
+and named TCP caches under the same configured memory limit. The named
+cache held fewer useful bytes at every size tested. The copying cache
+charged for each value's bytes and metadata. The named cache charged
+for the receive buffers a value retained. Even a short value could
+count as a whole page.
 
 \paragraph{Planned cache comparison.} We will give the copying, named
 and mapped caches the same \emph{physical} memory budget, key sequence
@@ -64,11 +55,10 @@ For mapped objects we will also account for the receive area, including
 buffers still waiting to return to the device. A physical page shared by
 the cache and a socket counts once.
 
-The comparison will report useful cached bytes, completed requests per
-second, CPU per request and median and tail latency at a common load.
-Serving an unchanged value gives all three paths the same work. A separate
-experiment will compare filling a checksum field in place against a
-copying server that computes and writes the same checksum.
+For unchanged values we will report useful cached bytes, completed
+requests per second, CPU per request and median and tail latency at a
+common load. A separate experiment will compare mapped and copying
+servers that compute and fill the same checksum field.
 \todom{Add matched cache capacity and request results by value size and
 worker count. Include metadata, reserved memory, slow readers and
 CPU-local recycling.}
@@ -93,19 +83,18 @@ delivered GB and achieved goodput for the same useful byte range.}
 
 \paragraph{Measured paths.} A send-only test isolated the output side
 of a cache hit by preparing the data before timing. At full speed,
-named sends of larger objects used less sending-host CPU per delivered
-byte than \sendzc with a page pin on each send.
-In a separate batched test of small sends at saturation, \sendzc from a
-registered buffer whose contents never changed used less CPU than the
-named sender.
+named sends used less sending-host CPU per delivered byte than \sendzc
+with per-send pinning at each tested size from 4\KiB to 1\MiB.
+A separate test compared batched sends at saturation. At 1 and 4\KiB,
+\sendzc used less CPU per delivered byte when it reused a registered
+buffer whose contents never changed.
 
 A mapped-object relay exercised receive and send together. At a fixed
 traffic rate, it used less relay-host CPU per delivered byte than
 \splice through a pipe. The relay submitted the captured object and
-the kernel reclaimed its pages. A raw mapped relay has different work:
-it holds each receive slot until its send-side reuse notification arrives,
-then returns the slot. The send and relay measurements preceded the
-interrupt-aware allocator described in \S\ref{sec:impl}.
+the kernel reclaimed its pages. A raw mapped relay instead holds each
+receive slot until the send-side reuse notification arrives and returns
+the slot itself.
 
 Named TCP capture ran with the ordinary
 virtio-net driver. Mapped capture ran with the driver drawing pages from
@@ -141,8 +130,8 @@ and client concurrency independently.}
 mapped pages remain held by TCP and which can return to the device.
 An independent protection test changes header bytes in the mapping after
 the kernel takes its private copy and checks which bytes the stack uses.
-A planned lifetime test queues a packet on another service's socket, lets
-the mapper exit, then checks the payload at the receiver.
+A separate test will queue a packet on another service's socket, let
+the mapper exit, and check the bytes at the receiver.
 \todom{Add the private-header and buffer-reclamation checks, including
 exhaustion, cross-CPU returns and teardown with outstanding references.}
 
@@ -160,10 +149,9 @@ complete datagrams received at the replica.}
 \end{figure}
 
 The copying IPv4 relay forwarded complete datagrams on loopback.
-The named relay's tests simulated kernel completions and exercised
-routing by the first payload byte. Native named delivery still needs
-validation. Mapped datagram capture is planned. We have no measured
-CPU or delivery-rate comparison between these paths.
+Simulated completions exercised the named relay's routing decision.
+A comparison of relay CPU and delivery rate awaits native validation
+of the named path and implementation of mapped capture.
 
 Figure~\ref{fig:udp} will compare the cost of forwarding the same update
 unchanged in each mode. The named relay will read the routing byte through
@@ -194,11 +182,10 @@ server CPU, useful throughput and bytes transferred at the device.}
 Device pilots timed transfers in both directions using named objects and
 registered application buffers. Separate checks verified the data at
 the TCP client after a read and by device readback after a write. The
-pilots used a virtual block device whose host backing and cache policy
-were unknown. Their CPU readings are diagnostic. Validation of the
-combined read/write revision and implementation of mapped block I/O
-remain open. Figure~\ref{fig:block} separates the two directions of
-transfer.
+virtual device's host backing and cache policy were unknown, so the
+timings do not establish a CPU advantage. Figure~\ref{fig:block} shows
+the planned comparisons on characterized storage, including the proposed
+mapped path.
 
 \paragraph{Planned cache fill.} On a miss, the server will read an aligned
 record and send its value to one or more TCP clients. Named mode will

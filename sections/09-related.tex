@@ -1,68 +1,56 @@
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Who can read a retained value?} Fbufs shared I/O buffers across
+\paragraph{Sharing a retained value.} Fbufs shared I/O buffers across
 protection domains through mappings~\cite{fbufs}. IO-Lite shared immutable
-buffers among applications, the network stack and the file cache. It could
-represent a slice smaller than a page. For copy-free sharing, the choice
-of buffer pool at allocation determined which processes could read the
-page~\cite{iolite}. PASTE's key-value store retained received packet
-buffers and reused them for replies~\cite{paste}. In \sys, a receive page
-can enter the network stack before its recipient is known. Once the socket
-has received the requested range, named capture grants access to those
-bytes. The cache can retain a value even if the same page holds bytes it has
-no permission to read. Mapped mode gives a service with authority over
-the whole area direct access to the value as well.
+buffers across applications, networking and the file cache. It supported
+sub-page slices, but the pool chosen at allocation determined who could
+read the page~\cite{iolite}. PASTE's key-value store retained received
+buffers and reused them for replies~\cite{paste}. In \sys, the kernel can
+grant access after the network stack selects a socket. The named handle
+covers the completed range even when its pages also contain unrelated
+bytes.
 
-\paragraph{What happens when two clients read the same value?}
-For data already in a file, \sendfile can send the same range to several
-clients using independent offsets~\cite{sendfileapi}. For data in a pipe,
-\splice preserves backpressure and \code{tee} can duplicate references
-to the queued bytes~\cite{spliceapi}. \sys gives the cache a name for a
-received value that it can look up on any later \code{GET}. Two TCP sends
-can use that handle concurrently. If one socket fills, its send keeps its
-place in the object while the other client continues to receive data.
+For file data, \sendfile can serve the same range to several clients using
+independent offsets~\cite{sendfileapi}. For pipe data, \splice preserves
+backpressure and \code{tee} can duplicate references to the queued
+bytes~\cite{spliceapi}. A \sys cache can index a value received from a
+socket and send it repeatedly by handle. Each TCP send retains its own
+position if its client is slow.
 
-\paragraph{Who supplies writable receive buffers?} Linux's hardware-assisted
-\recvzc requires a NIC configured to steer selected flows to receive queues
-and split headers from payload. The application supplies the buffer area.
-If it forwards a slot with \sendzc, it must wait for send-side release
-before returning that slot to the refill ring~\cite{zcrx,sendzcdoc}.
-ZeroNIC also retains software transport processing and uses the NIC to
-place payload in application buffers~\cite{zeronic}.
+\paragraph{Mapping receive buffers.} Linux's hardware-assisted \recvzc
+requires the NIC to steer selected flows to receive queues and split
+headers from payload. An application that forwards a receive slot with
+\sendzc must wait for send-side release before returning the
+slot~\cite{zcrx,sendzcdoc}. ZeroNIC also processes transport headers in
+software and uses the NIC to place payload in application buffers~\cite{zeronic}.
 
 In \sys the driver provides buffers and the kernel
 keeps the header copies it parses in private memory. That choice extends
 writable receive to devices without hardware header splitting. It incurs the
 work of copying headers, and the mapper is trusted with the whole area.
-Once a send has acquired a reference to a mapped object, the cache can
-release its handle. The kernel tracks which pages TCP still needs for
-retransmission and when the driver can receive into them again.
+If a send still holds the pages after the application releases its handle,
+the kernel keeps them through retransmission and returns them to the
+driver after their last use.
 
-\paragraph{What crosses the storage boundary?} A cache can read directly
-into a registered application buffer and send from it over TCP. The cache
-must preserve the bytes until it can refill the buffer~\cite{openapi,sendzcdoc}.
-Linux's ublk fixed-buffer interface lets a trusted block server register
-a client's request buffer by index. Each supported operation takes its own
-reference~\cite{ublkzc}. ChainIO links disk and network operations for
-unmodified applications by passing descriptors between \iouring and
-\code{AF\_XDP} sockets~\cite{chainio}. zIO tracks copies in unmodified
-applications and can eliminate copies end to end when integrated with
-kernel-bypass network stacks and nonvolatile storage~\cite{zio}.
+\paragraph{Reusing data across storage and networking.} A registered
+application buffer can supply both direct I/O and zero-copy TCP
+sends~\cite{openapi,sendzcdoc}. In Linux's ublk, a trusted block server can
+register a client's request buffer by index. Each supported operation
+takes a reference~\cite{ublkzc}. ChainIO passes descriptors between
+\iouring and \code{AF\_XDP} sockets to link disk and network operations for
+unmodified applications~\cite{chainio}. zIO tracks application copies and
+can eliminate them end to end with kernel-bypass networking and
+nonvolatile storage~\cite{zio}. In \sys a completed block read can supply
+a named cache entry. The service chooses which later requests use it and
+needs separate authority for each destination. The proposed mapped block
+path would also let the service inspect or update the record in place.
 
-In \sys a completed block read can populate a cache entry. The server
-chooses which later requests use it, and the kernel checks authority over
-each destination. The named block prototype serves the record by handle.
-A mapped implementation would also let the server verify its contents in
-the pages filled by the device.
-
-\paragraph{Who decides where a message goes?} Stream splicing lets a proxy
+\paragraph{Routing in the application.} Stream splicing lets a proxy
 direct kernel forwarding~\cite{rosu03}. Libra keeps payload in the kernel
-while an unmodified proxy reads the metadata it needs for routing~\cite{libra}.
-BMC serves eligible UDP cache requests in the kernel, and BPF-Broker
-forwards publications to subscribers there~\cite{bmc,bpfbroker}. \sys
-lets an application act on a complete message. Its named UDP relay reads
-a routing byte by handle and submits the whole datagram. With mapped UDP
-capture, the sender could also edit the update before forwarding it to the
-replica. In either case, the application chooses the destination and the
-kernel manages the lifetime of the pages.
+while an unmodified proxy reads the metadata it needs~\cite{libra}. BMC
+serves eligible UDP cache requests in the kernel, and BPF-Broker forwards
+publications to subscribers there~\cite{bmc,bpfbroker}. With \sys, routing
+is an explicit application decision. The named relay reads a field by
+handle and forwards the whole datagram. Mapped capture would also let
+the application edit that field before sending.

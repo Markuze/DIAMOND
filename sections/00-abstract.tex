@@ -1,8 +1,25 @@
-Moving I/O data between the kernel and applications consumes CPU time and memory bandwidth, even when the data is already in memory and could be reused in place. Eliminating these copies, however, requires preserving the kernel’s control over buffer lifetimes, protecting its internal state, and enforcing application access rights. Existing zero-copy interfaces address these requirements through mechanisms specific to I/O paths, imposing buffer-management obligations on applications or relying on specialized hardware. What is missing is a unified mechanism for reusing kernel-resident I/O data across I/O paths and application trust levels.
+Copying I/O data across the kernel boundary consumes CPU time and
+memory bandwidth. Sharing it requires the kernel to control who can
+access the bytes and when their pages can be reused. Some interfaces
+borrow application pages that must remain unchanged until I/O finishes.
+Others rely on network hardware to isolate received payload.
 
-We present \sys, a Linux I/O architecture that makes kernel-owned buffers the basis for zero-copy I/O.
-\sys reverses the direction of buffer lending: rather than having the kernel borrow buffers from applications, it retains ownership in the kernel and lends access according to application authority.
-By separating buffer ownership from data access, \sys gives each buffer a lifetime \emph{independent} of any single process. A packet can remain queued for one service after the process that mapped its pages exits.
-\emph{Named} mode gives unprivileged applications checked handles to retained I/O objects without mapping their backing pages, while \emph{mapped} mode gives trusted applications direct read/write access to a dedicated I/O region. Both modes operate without specialized hardware support.
+We present \sys, a Linux architecture for reusing kernel-owned buffers.
+\sys reverses the direction of buffer lending, giving each buffer a
+lifetime \emph{independent} of any single process. A packet can remain
+queued for one service after the process that mapped its pages exits.
+\emph{Named} mode lets an unprivileged application retain and send a
+byte range by handle without mapping its pages. \emph{Mapped} mode
+lets a service read and edit payload in a dedicated I/O area while
+kernel control state stays private. A network area can carry every flow
+on the device, so registration requires network administration privilege.
+Both modes work without specialized hardware.
 
-We demonstrate \sys{}'s generality across TCP streams, UDP datagrams, and block I/O, consistently reducing CPU time per delivered byte compared to alternatives.
+In full-speed TCP tests, sending prepared objects by name used less CPU
+per delivered byte than pinning pages per send at sizes from 4\KiB to
+1\MiB. An unchanged registered buffer was cheaper for small batched sends
+at saturation. At a fixed rate, a TCP relay forwarding mapped objects
+used less CPU per delivered byte than a pipe relay. UDP tests exercised
+loopback forwarding and named routing with simulated completions. Block
+pilots timed and verified named reads and writes on a virtual device
+with unknown caching. UDP and storage performance comparisons remain open.

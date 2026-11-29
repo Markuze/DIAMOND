@@ -22,65 +22,45 @@ receive needs a network device that can split headers from payload and
 steer selected flows to dedicated queues~\cite{zcrx,maio}.
 
 \sys follows the principle \emph{lend, don't borrow}. The kernel keeps
-the I/O buffers and lends the store a handle to a completed range of
-bytes, which we call an \emph{object}. A block read can finish while the
-object it produced stays in the cache. Later operations take their own
-references to it. A UDP send submits a whole datagram, a TCP send can
-pause partway through a value, and a block write holds its source until
-the device request finishes. Once those operations have acquired their
-references, the store can drop its handle. Outstanding I/O can extend
-the buffer's lifetime beyond that point. The kernel recycles the pages
-when their last user releases them.
+the I/O buffers and gives the store a handle to a completed range of
+bytes, which we call an \emph{object}. A cache entry can outlive the
+block read that filled it, and a reply can outlive the cache entry.
+Once a send has acquired its own reference, the store can release the
+handle. TCP can still retransmit the old value. The kernel reclaims the
+pages after the last reference is gone, even if the store has exited.
 
-\paragraph{Named mode.} Often the key is all the store needs to inspect.
-It can serve a cached value by handle or submit the object for a write to
-an authorized block range if its layout permits. A datagram relay can use
-the same interface to read a routing byte, choose a destination and forward
-the whole message. The kernel checks the handle and the requested range.
-An unprivileged application can therefore reuse data without mapping the
-backing pages, even when a page also contains unrelated bytes. Named
-network receive works with existing drivers and retains eligible fragments
-by reference. The kernel copies fragments whose original storage cannot
-safely be shared.
+\paragraph{Named mode.} When the store needs only the key, it can retain
+the value and send it by handle. If a field in the value selects a
+replica, the store can read just that field and forward the whole
+record. The kernel checks the handle and the requested range. An
+unprivileged application therefore gets access to the value even when
+its pages also contain unrelated bytes. Named network capture works with
+existing drivers. It retains eligible fragments by reference and copies
+readable fragments whose original storage cannot safely be shared.
 
-\paragraph{Mapped mode.} A service that needs the bytes themselves can
-also map a dedicated I/O area. A relay could edit a field in a datagram
-before forwarding it. A storage service could verify a record's checksum
-in the pages filled by a block read if the device accepts their layout.
-Both require authority over the
-whole area, including any other payload it contains. The kernel keeps
-socket state and device request descriptors outside the writable pages.
-On network receive, the driver must supply pages from this area and the
-kernel parses private copies of packet headers. This segregation works
-in software, including on devices without header splitting or
-per-application flow steering. Registering a network area requires
-network administration privilege (\capnetadmin), as does Linux's
-zero-copy receive~\cite{zcrxreg}. A mapper must keep the bytes stable
-while an outstanding send or write uses them.
+\paragraph{Mapped mode.} A store that verifies or updates a record's
+checksum in place can map a dedicated I/O area. The mapping covers
+every record in that area. The kernel keeps socket state and device
+request descriptors outside the writable pages. On network receive,
+the driver must supply pages from this area and the kernel parses private
+copies of packet headers. This segregation works in software, including
+on devices without header splitting or per-application flow steering.
+Registering a network area requires network administration privilege
+(\capnetadmin), as does Linux's zero-copy receive~\cite{zcrxreg}. The
+store must preserve bytes that an outstanding send or write still uses.
 
 IO-Lite shared immutable buffers across I/O paths, and PASTE showed how
 a key-value store could retain a received buffer and send it
-again~\cite{iolite,paste}. In \sys, choosing where a device places the bytes
-and deciding who may use the completed object are separate decisions.
-The kernel can grant access
-to a particular range through a checked handle, or also expose its
-location to an application authorized to map the area. The choice of
-access applies equally to streams, datagrams and block ranges. Each
-endpoint retains its own rules for permissions, layout and completion.
+again~\cite{iolite,paste}. In \sys, the kernel can choose where to place
+incoming bytes before it knows which application will receive them.
+Once the endpoint identifies a completed range, a handle can name just
+those bytes. An application with authority over the whole area can also
+access them in place. TCP, UDP and block I/O retain their own rules for
+what constitutes a completed range and which operations may use it.
 
-Our Linux prototypes expose these operations through \iouring
-(\S\ref{sec:impl}). TCP exercises both modes. Block-device pilots used
-named objects to serve data read from storage and verified object writes by
-reading the data back. The UDP relay's copying path ran on loopback and
-its named path was tested with simulated completions. Native named UDP
-validation is pending. Mapped UDP capture and mapped block I/O are design
-extensions. In the TCP measurements (\S\ref{sec:eval}), named sends of
-large objects used less sending-host CPU per delivered byte than sends
-that pinned pages on each request. A reusable pre-registered buffer was
-competitive.
-In a separate paced test, a mapped relay used less relay-host CPU per
-delivered byte than \splice. Final datagram and storage performance
-comparisons remain open.
-\todom{Add final-build TCP, UDP and block I/O results, each with its baseline
-and useful-byte denominator. Check the abstract's cross-path claim against
-registered buffers and small objects.}
+Our Linux prototypes expose the object interface through \iouring.
+Table~\ref{tab:impl:coverage} identifies the TCP paths exercised in
+both modes, the UDP relay tests and the named block-device pilots.
+Section~\ref{sec:eval} uses the store to ask when retaining a value saves
+CPU, how much memory it can keep occupied, and what changes when the
+value must cross from one I/O path to another.

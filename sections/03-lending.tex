@@ -1,24 +1,17 @@
 \section{Lending Kernel-Owned Buffers}
 \label{sec:lending}
 
-The key-value server can index a value from a client's \code{SET} or load
-one from a block device on a cache miss. In either case the index holds a
-handle to a completed \emph{object}. The kernel records the object's length
-and where its bytes reside. The same handle can supply several \code{GET}
-responses. A TCP response can send a range of an object. A UDP send takes
-one complete datagram, and a block write takes a whole object whose length
-and layout the device accepts.
+Whether a value arrived on a socket or came from a block read, the cache
+indexes it the same way. It holds a handle to a completed \emph{object}.
+The kernel records the object's length and the location of its bytes.
 
-The endpoint determines the unit of I/O. The access mode determines what
-the server may do with the bytes (Figure~\ref{fig:modes}). In named mode,
-the server can serve a value by handle and copy out a field through a
-checked read. In mapped mode it can also locate the value within a
-dedicated I/O area and edit it in place before sending or writing it.
-The server must keep the bytes stable while an operation uses them.
-The mapping exposes the whole area. Registering a network area requires
-network administration privilege (\capnetadmin). A mapped block read
-would require device-compatible pages in the area and authority over the
-block range. Section~\ref{sec:impl} describes the implemented paths.
+Both modes use this handle (Figure~\ref{fig:modes}). In named mode,
+the server can copy out a field or submit the object for I/O through
+checked operations. In mapped mode, separate authority to map the I/O
+area also lets the server locate and edit the bytes in place. In either
+mode, the endpoint sets the unit of transfer. TCP can send a range of the
+object, UDP sends a whole datagram, and a block write takes a whole
+object in a device-compatible layout.
 
 \begin{figure}[t]
 \centering
@@ -30,7 +23,7 @@ block range. Section~\ref{sec:impl} describes the implemented paths.
 \node[accessbox] (mappedapp) at (0.25\columnwidth,0)
   {Mapped mode: read/write mapping\\authority over the area};
 \node[accessbox] (namedkernel) at (-0.25\columnwidth,-0.9in)
-  {Network or block data\\unmapped object pages};
+  {Network or block data\\no mapping through handle};
 \node[accessbox] (mappedkernel) at (0.25\columnwidth,-0.9in)
   {Network or block data\\segregated read/write area};
 \node[draw,text width=0.90\columnwidth,minimum height=0.36in,inner sep=3pt]
@@ -89,18 +82,17 @@ references.
 \subsection{Representing and bounding retained data}
 \label{sec:lending:cost}
 
-The application's index maps keys to handles. A kernel \emph{object store}
-maps each handle to a fixed-size \emph{head} that records the object's
-length and state. The head points to a chain of \emph{segments}, each
-describing a range in one backing buffer. A value that arrived in several
-packets can therefore occupy several segments and still need only one
-index entry.
+The kernel's \emph{object store} maps each handle to a fixed-size
+\emph{head} that records the object's length and state. The head points
+to a chain of \emph{segments}, each describing a range in one backing
+buffer. A value that arrived in several packets can therefore occupy
+several segments and still need only one index entry.
 
 At registration the kernel reserves arrays of heads and segments. The
 head capacity bounds how many objects the store can describe. The segment
 capacity bounds how many buffer ranges those objects can span. After the
 handle and the operations release an ordinary object, its entries can be
 reused while a socket still holds its pages. A sent mapped receive object
-keeps its entries until the kernel can recycle its buffers. Socket queues, buffers for copied
-data and mapped I/O areas have their own memory costs
+keeps its entries until the kernel can recycle its buffers. Socket queues,
+buffers for copied data and mapped I/O areas have their own memory costs
 (\S\ref{sec:named:memory}, \S\ref{sec:mapped:recycle}).

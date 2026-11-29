@@ -5,11 +5,11 @@
 \section{Implementation}
 \label{sec:impl}
 
-Both modes use the same Linux \iouring object store. The TCP key-value
-server keeps a handle in its index in either mode. To gain direct access
-to a value, it also binds the store to the mapped receive area.
-Table~\ref{tab:impl:coverage} summarizes what we tested in the TCP server,
-the network relays and the raw block-device prototype.
+The TCP cache uses the same parser, index and send path in both modes.
+For mapped access, it also binds its \iouring object store to the
+driver's receive area.
+Table~\ref{tab:impl:coverage} shows which paths have run and which
+remain under development.
 
 \begin{table}[t]
 \centering
@@ -23,13 +23,13 @@ the network relays and the raw block-device prototype.
 Path & Named mode & Mapped mode \\
 \midrule
 TCP &
-  The TCP client verified values returned by the named cache. &
+  A TCP client verified values served by handle. &
   Tests verified bytes in the mapped area and exercised object forwarding
   and page release on virtio-net. \\
 \addlinespace
 UDP &
-  Relay implemented in user space. Tests simulated kernel completions.
-  A native end-to-end test is pending. &
+  User-space relay tested with simulated kernel completions.
+  Native delivery is unverified. &
   Planned. Capture a whole datagram in the mapped receive area. \\
 \addlinespace
 Block &
@@ -39,9 +39,8 @@ Block &
   in the mapped area. \\
 \bottomrule
 \end{tabular}
-\caption{Implementation and tests by access mode. The TCP cache implements
-both modes. A comparison under the same memory budget is planned
-(\S\ref{sec:eval:store}).}
+\caption{Linux implementation and test coverage by access mode.
+Section~\ref{sec:eval} reports the performance experiments.}
 \label{tab:impl:coverage}
 \end{table}
 
@@ -56,14 +55,12 @@ modes pass the object's page ranges to the socket splice path. A change
 to this shared path keeps eligible ranges from large pages together and
 also applies to \splice and \sendfile.
 
-The IPv4 UDP relay targets a development interface that receives and
-sends whole objects. Its separate copying backend ran end to end on
-loopback. The block prototype binds the object store to an authorized
-range of a raw device. A read allocates buffers for the device to fill.
-A write checks whether the object's pages meet the device's layout
-requirements. The functional checks in Table~\ref{tab:impl:coverage} ran
-separately from the storage timings. The combined read/write revision
-remains unverified.
+The IPv4 UDP relay targets a development interface for whole datagrams.
+Its copying backend ran end to end on loopback. The block prototype
+binds the object store to an authorized range of a raw device.
+A read allocates buffers for the device to fill. A write checks
+whether the object's pages meet the device's layout requirements.
+The combined read/write revision still needs validation.
 
 \paragraph{Recycling on each CPU.} A TCP send can release object entries
 on a different CPU from the one that captured the value. The kernel keeps
@@ -78,8 +75,7 @@ per CPU and briefly disables software interrupts to use it.
 
 The object store preallocates its metadata. Sockets, drivers and block
 requests can still allocate memory. The TCP comparisons in
-\S\ref{sec:eval} predate the separate task and interrupt caches, whose
-effect on application performance remains to be measured.
+\S\ref{sec:eval} predate the separate task and interrupt caches.
 
 \paragraph{Development tools.} OpenAI Codex, GPT-6.1 through OpenCode, GLM and
 Anthropic Claude assisted with code, tests, patch descriptions and review for the
