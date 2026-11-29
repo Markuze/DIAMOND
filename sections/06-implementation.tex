@@ -1,55 +1,85 @@
-% Sources: docs/design_spec.md, apps/fwdbase/README-UDP.md, apps/blockbench/README.md.
+% Sources: docs/design_spec.md; apps/okvs/okvs.c; apps/fwdbase/README-UDP.md;
+% CLAIMS.md (F6); eval/kv/e0-dev6/RESULTS.md; eval/2026-11-01-pinned/maio/campaign2/RESULTS.md;
+% eval/2026-11-22-opaque-block-pilot{2,3}; OPAQUE-BLOCK-HANDOFF.md.
 % Allocator lineage: eval/2026-11-21-opaque-loop/LEDGER.md, L8.
-% Block pilots: eval/2026-11-22-opaque-block-pilot{2,3}. Assistance: original kernel cover letter.
 \section{Implementation}
 \label{sec:impl}
 
-The Linux prototypes put handle lookup, retention and release in an \iouring
-object store. Each endpoint supplies the code that turns incoming bytes into an
-object or submits its pages for output. TCP exercises both access modes. The UDP
-and raw block-device prototypes use the named interface at different stages of
-development.
+Both modes use the same Linux \iouring object store. The TCP key-value
+server keeps a handle in its index in either mode. To gain direct access
+to a value, it also binds the store to the mapped receive area.
+Table~\ref{tab:impl:coverage} summarizes what we tested in the TCP server,
+the network relays and the raw block-device prototype.
 
-\paragraph{Sockets.} The TCP collector claims exclusive access to a socket's
-receive stream and obtains its bytes through \code{tcp\_read\_sock}. Sending an
-object passes its page ranges to the existing socket splice path. A separate
-networking change keeps eligible ranges from large pages together on this path,
-which also serves \splice and \sendfile. For mapped receive, we modified the
-virtio-net driver to draw buffers from the dedicated area and snapshot device
-control fields. The driver and stack together keep the headers used for parsing
-in private memory (\S\ref{sec:mapped:segregation}). Tests on virtio-net verified
-payload delivery through both modes and exercised release of mapped receive
-references.
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}
+  >{\raggedright\arraybackslash}p{0.12\columnwidth}
+  >{\raggedright\arraybackslash}p{0.42\columnwidth}
+  >{\raggedright\arraybackslash}p{0.42\columnwidth}@{}}
+\toprule
+Path & Named mode & Mapped mode \\
+\midrule
+TCP &
+  The TCP client verified values returned by the named cache. &
+  Tests verified bytes in the mapped area and exercised object forwarding
+  and page release on virtio-net. \\
+\addlinespace
+UDP &
+  Relay implemented in user space. Tests simulated kernel completions.
+  A native end-to-end test is pending. &
+  Planned. Capture a whole datagram in the mapped receive area. \\
+\addlinespace
+Block &
+  Device pilots checked read data at the TCP receiver and verified
+  writes by device readback. &
+  Planned. Read and write aligned records using device-compatible pages
+  in the mapped area. \\
+\bottomrule
+\end{tabular}
+\caption{Implementation and tests by access mode. The TCP cache implements
+both modes. A comparison under the same memory budget is planned
+(\S\ref{sec:eval:store}).}
+\label{tab:impl:coverage}
+\end{table}
 
-The IPv4 UDP relay has a copying backend and a named backend that targets a
-development kernel interface for receiving and sending whole datagrams. The
-copying path has run on loopback. The named relay's tests simulate kernel
-completions. Its native end-to-end check and the integration of UDP capture with
-the mapped receive area remain open.
+\paragraph{Socket and device paths.} The TCP collector claims exclusive
+access to the receive stream. On a \code{SET}, it obtains the value's
+bytes through \code{tcp\_read\_sock}. Named capture works with the stock
+driver. For mapped capture, our modified virtio-net driver draws receive
+buffers from the dedicated area and snapshots device control fields.
+The driver and stack together keep the headers used for parsing
+in private memory (\S\ref{sec:mapped:segregation}). On a \code{GET}, both
+modes pass the object's page ranges to the socket splice path. A change
+to this shared path keeps eligible ranges from large pages together and
+also applies to \splice and \sendfile.
 
-\paragraph{Block devices.} A separate prototype implements object reads and writes
-within a bounded region of a raw device. Device pilots exercised both serving data
-over TCP and writing received data back to the device, with payload verification
-on reads and readback on writes. These tests used named objects. Mapped block I/O
-requires buffers from a dedicated area that the device can use for direct I/O
-(\S\ref{sec:named:block}).
+The IPv4 UDP relay targets a development interface that receives and
+sends whole objects. Its separate copying backend ran end to end on
+loopback. The block prototype binds the object store to an authorized
+range of a raw device. A read allocates buffers for the device to fill.
+A write checks whether the object's pages meet the device's layout
+requirements. The functional checks in Table~\ref{tab:impl:coverage} ran
+separately from the storage timings. The combined read/write revision
+remains unverified.
 
-\paragraph{Recycling on each CPU.} Object entries often become free on a different
-CPU from the one that took them. The store keeps small batches of free entries,
-or \emph{magazines}~\cite{magazines}, on each CPU. A task briefly disables
-preemption to use its pair of magazines. A software interrupt on the same CPU
-uses a separate pair, so local allocations and returns need neither a lock nor
-interrupt masking. Hardware interrupt handlers, including non-maskable interrupts,
-cannot allocate entries and defer returns.
-The shared pool takes a lock when exchanging batches or supplying the last few
-entries. The network receive-page pool uses one pair per CPU and briefly disables
-software interrupts while accessing it.
+\paragraph{Recycling on each CPU.} A TCP send can release object entries
+on a different CPU from the one that captured the value. The kernel keeps
+small batches of free entries, or \emph{magazines}~\cite{magazines}, on
+each CPU. Tasks and software interrupt handlers use separate pairs of
+batches, so the common case takes no lock and masks no interrupts. Tasks
+briefly disable preemption while accessing their pair. Hardware interrupt
+handlers, including non-maskable interrupts, defer returns and cannot
+allocate entries. The shared pool uses a lock to exchange batches or
+supply its last entries. The mapped receive-page pool has its own pair
+per CPU and briefly disables software interrupts to use it.
 
-Early fixed-pool builds kept free entries per registration. A later kernel build
-includes the separate task and interrupt caches. The earlier TCP comparisons in
-\S\ref{sec:eval} therefore cannot quantify this allocator's effect. Preallocation
-covers object metadata. Sockets, block requests and drivers can still allocate
-memory.
+The object store preallocates its metadata. Sockets, drivers and block
+requests can still allocate memory. The TCP comparisons in
+\S\ref{sec:eval} predate the separate task and interrupt caches, whose
+effect on application performance remains to be measured.
 
 \paragraph{Development tools.} OpenAI Codex, GPT-6.1 through OpenCode, GLM and
 Anthropic Claude assisted with code, tests, patch descriptions and review for the
