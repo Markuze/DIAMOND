@@ -45,9 +45,8 @@ can reuse a completed byte range without mapping pages that may also hold
 other data. With mapped access, a service authorized for the whole I/O
 area can edit records there while kernel control state stays private.
 TCP, UDP and block I/O illustrate the same division of responsibility.
-\reviewold{The endpoint determines which bytes an operation can use. }%
-\reviewnew{Each endpoint defines the unit of transfer and which operations
-leave a handle available for reuse.} The application
+Each endpoint defines the unit of transfer and which operations
+leave a handle available for reuse. The application
 decides which value to publish. The kernel supplies the backing memory
 and reclaims it after the last use, even if the application has exited.
 \label{body:end}

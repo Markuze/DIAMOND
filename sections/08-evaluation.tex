@@ -42,9 +42,9 @@ interrupt placement, repetitions and uncertainty for each comparison.}
 
 \paragraph{Capacity under a configured limit.} The named TCP cache held
 fewer useful bytes than the copying cache at every size tested
-(Table~\ref{tab:cache-capacity}). \reviewnew{At 4\KiB, useful payload
+(Table~\ref{tab:cache-capacity}). At 4\KiB, useful payload
 occupied 45.7\% of the configured limit in the named cache and 92.8\%
-in the copying cache.} The copying cache charged for each
+in the copying cache. The copying cache charged for each
 value's bytes and metadata. Named capture charged for the receive pages
 the value kept resident. With short values, a few useful bytes could
 keep a whole page occupied.
@@ -67,22 +67,17 @@ Each entry is one full-speed cache fill. Compaction was off.}
 \end{table}
 
 \paragraph{Planned cache comparison.}
-\reviewold{When does a cache use less CPU by retaining a received value, and
-when does it pay to copy the value once?
-We will compare the copying, named and mapped caches with a fourth
-server that copies each incoming value once into a compact registered
-pool and serves hits with \sendzc. }%
-\reviewnew{Can retaining incoming values save CPU if the extra pages cause
+Can retaining incoming values save CPU if the extra pages cause
 more cache misses? Our main
 end-to-end baseline will copy each value once into a compact registered
 pool and serve hits with \sendzc. We will compare it with the copying,
-named and mapped caches.} All four will have the same physical
+named and mapped caches. All four will have the same physical
 memory budget and eviction policy. We will count distinct physical pages,
 including partly occupied pages, idle pool pages, metadata and pages
 still held by sockets or awaiting reclamation after eviction. A page
-shared by several requests counts once. \reviewnew{We will size each cache
+shared by several requests counts once. We will size each cache
 using its peak physical use, including ordinary fallback pages, and
-report runs that exceed the budget separately.}
+report runs that exceed the budget separately.
 
 For each value size we will vary the number of \code{GET}s per \code{SET},
 first with a working set that fits all four caches, then under eviction
@@ -103,10 +98,10 @@ uses less host CPU per completed request at each read/write mix,
 including cases where the same cache wins throughout. Alongside CPU we will report
 useful cached bytes, hit rate, completed requests per second, and median
 and 99th-percentile latency.
-\reviewnew{Each offered request will count once as a success, failure or
+Each offered request will count once as a success, failure or
 timeout. We will count retries separately. CPU per completed request
 will include work on all attempts divided by the number of successful
-replies. Latency for those replies starts at the first attempt.}
+replies. Latency for those replies starts at the first attempt.
 
 \begin{figure}[tb]
 \centering
@@ -123,13 +118,12 @@ use the same driver and equal-sized receive areas. Both will fill the
 checksum on arrival, serve repeated \code{GET}s from those bytes and
 publish a fresh version on replacement. The copying and compact
 registered caches can compute the checksum while copying.
-\reviewnew{We will put the checksum first so a fifth cache can store that
+We will put the checksum first so a fifth cache can store that
 field separately and retain the body by name. On \code{SET} it will read the
 body by handle to compute the checksum. On \code{GET} it will send
 that field in the reply prefix followed by the original body range.
-Timing will include those reads and the cost of framing the reply.}
-\reviewold{All four }%
-\reviewnew{All five}
+Timing will include those reads and the cost of framing the reply.
+All five
 will use the same physical memory budget and request trace.
 The raw cache will index the received ranges and return a slot only
 when no cached value needs it and every send using it has reported
@@ -247,17 +241,17 @@ evict the values and let the reader drain. We will count ordinary pages
 allocated as fallback, bytes copied into the area and failed mapped
 receives. For the unrelated service we will compare goodput,
 99th-percentile latency and retransmissions with a run without
-the slow reader. \reviewnew{A second control will retain the same versions
+the slow reader. A second control will retain the same versions
 and replay the same traffic, reader pacing and evictions with an area
 large enough to avoid exhaustion. This control keeps the slow reader's
-load in both runs.} As the reader drains, we will track when slots become
+load in both runs. As the reader drains, we will track when slots become
 available again and whether the other service returns to its baseline.
 An independent protection test changes header bytes in the mapping after
 the kernel takes its private copy and checks which bytes the stack uses.
 We will also audit how the driver and stack obtain the control fields
-they first use in later parsing stages. \reviewnew{For each driver, we will
+they first use in later parsing stages. For each driver, we will
 identify the receive paths covered by that audit and which paths the
-kernel permits to use the writable area.}
+kernel permits to use the writable area.
 
 In a two-service test, A will register and map a receive area.
 B will use an ordinary TCP socket on the same device. We will confirm
@@ -340,10 +334,10 @@ The proposed mapped path will join this comparison once implemented.
 We will verify each client's bytes, match record sizes and queue depths,
 and report device bytes read alongside CPU per delivered GB. This lets
 us distinguish an extra reply from an extra storage read.
-\reviewnew{For immutable records already in a file, we will also serve the
+For immutable records already in a file, we will also serve the
 same requests from the file cache with \sendfile. We will match the
 memory budget and compare cold fills and warm hits separately, reporting
-actual device bytes read in each case.}
+actual device bytes read in each case.
 
 \paragraph{Planned writeback.} In the reverse direction, the baseline
 will receive the record into a registered buffer and issue a direct

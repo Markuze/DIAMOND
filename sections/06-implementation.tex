@@ -49,13 +49,12 @@ access to the receive stream. On a \code{SET}, it obtains the value's
 bytes through \code{tcp\_read\_sock}. We tested named capture with the
 stock virtio-net driver. For mapped capture, we modified that driver to
 draw receive buffers from the dedicated area and snapshot device control
-fields. \reviewold{Mapped capture has been tested on this driver alone. }%
-\reviewnew{Our mapped TCP tests used this driver alone. They checked payload
-bytes in the mapping and exercised forwarding and page release.}
-The driver and stack together \reviewnew{must }keep the headers used for parsing
+fields. Our mapped TCP tests used this driver alone. They checked payload
+bytes in the mapping and exercised forwarding and page release.
+The driver and stack together must keep the headers used for parsing
 in private memory (\S\ref{sec:mapped:segregation}).
-\reviewnew{Section~\ref*{sec:eval:tcp} describes the planned check of header
-stability and the audit of later parsing stages.} On a \code{GET}, both
+Section~\ref*{sec:eval:tcp} describes the planned check of header
+stability and the audit of later parsing stages. On a \code{GET}, both
 modes pass the object's page ranges to the socket splice path. A change
 to this shared path keeps eligible ranges from large pages together and
 also applies to \splice and \sendfile.
