@@ -67,11 +67,9 @@ Each entry is one full-speed cache fill. Compaction was off.}
 \end{table}
 
 \paragraph{Planned cache comparison.}
-\reviewold{Can retaining incoming values save CPU if the extra pages cause
-more cache misses? }%
-\reviewnew{Retaining a value on its receive pages can save a copy on \code{SET}.
+Retaining a value on its receive pages can save a copy on \code{SET}.
 If fewer values fit in the cache, a later \code{GET} may cost another
-device read. Which choice uses less CPU over the same requests?} Our main
+device read. Which choice uses less CPU over the same requests? Our main
 end-to-end baseline will copy each value once into a compact registered
 pool and serve hits with \sendzc. We will compare it with the copying,
 named and mapped caches. All four will have the same physical
@@ -103,13 +101,10 @@ must get the old value across a replacement and a later reader the new one.
 Both the registered and object caches reuse values on hits. More hits
 amortize the registered cache's initial copy and give greater weight
 to the cost of each send.
-\reviewold{Figure~\ref{fig:cache} will show which cache
-uses less host CPU per completed request at each read/write mix,
-including cases where the same cache wins throughout. }%
-\reviewnew{Figure~\ref{fig:cache} will show whether either mode uses less CPU per
+Figure~\ref{fig:cache} will show whether either mode uses less CPU per
 successful request than copying once into registered memory, and how
 that comparison varies with value size, reads per write and eviction
-pressure. We will report the outcome even if one cache wins throughout.} Alongside CPU we will report
+pressure. We will report the outcome even if one cache wins throughout. Alongside CPU we will report
 useful cached bytes, hit rate, completed requests per second, and median
 and 99th-percentile latency.
 Each offered request will count once as a success, failure or
@@ -206,14 +201,11 @@ retained in place and the fraction copied. In separate traces of
 ordinary multi-socket traffic, we will report how often a receive page
 holds data for several sockets at once, what fraction of payload bytes
 lie on such pages and how many of those bytes named capture retains in
-place. \reviewold{We will repeat capture on
-a second receive driver after adding support for the mapped area, and
-identify the changes that driver requires. }%
-\reviewnew{We will replay the same traffic on a second network device, using its
+place. We will replay the same traffic on a second network device, using its
 stock driver for named capture. For mapped capture, we will document the
 changes needed to supply buffers and keep parsed headers private. For
 each mode we will compare the fraction of payload retained in place on
-the two drivers.}
+the two drivers.
 Raw-slot and discard tests will show the cost of acquiring a buffer or
 consuming the stream without creating an object. For send, both modes
 will send prepared data and, separately, captured values with their
@@ -287,12 +279,12 @@ the data queued, A will close the only registration and exit. With no
 object store bound to the area, we will check that the driver stops
 taking buffers from it and that the kernel releases its locked-memory
 reservation. B will then read and verify the expected bytes.
-\reviewnew{We will trace which pool supplied the buffer for B's first
+We will trace which pool supplied the buffer for B's first
 packet after detachment, since the driver may still have buffers posted
 from the old area. We will also verify delivery on B's existing socket
 from a buffer posted after detachment. The kernel should supply that
 buffer from its ordinary pool without B registering memory or returning
-a slot.} We will
+a slot. We will
 track the pages until the socket and device release their remaining
 references and verify that the kernel frees every page of the retired
 area.
@@ -365,13 +357,11 @@ several clients from the same read. Named mode will reuse its handle.
 The baseline will reuse a registered direct-I/O buffer with \sendzc.
 The proposed mapped path will join this comparison once implemented.
 We will verify each client's bytes, match record sizes and queue depths,
-and report device bytes read alongside CPU per delivered GB. \reviewold{This lets
-us distinguish an extra reply from an extra storage read. }%
-\reviewnew{In a separate multi-client check, we will stall one reader and evict
+and report device bytes read alongside CPU per delivered GB. In a separate multi-client check, we will stall one reader and evict
 the entry once every send holds a reference. When the reader resumes,
 it must receive the original bytes without another device read. We
 will trace the object's pages through release and record when the last
-reuse notification allows the registered cache to refill its buffer.}
+reuse notification allows the registered cache to refill its buffer.
 For immutable records already in a file, we will also serve the
 same requests from the file cache with \sendfile. We will match the
 memory budget and compare cold fills and warm hits separately, reporting
