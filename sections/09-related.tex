@@ -10,12 +10,16 @@ the page. For copy-free receive, the driver inspected packet headers to
 choose a pool for the stream~\cite{iolite}.
 PASTE's key-value store retained received
 buffers and reused them for replies~\cite{paste}.
-In \sys, named access is granted after the stack selects the socket.
+In \sys, \reviewold{a byte range is also the unit of named access. If
+two sockets receive data on the same page, each service can retain its
+own bytes by handle. If the page belongs to a mapped I/O area, a
+process authorized for that area can edit both ranges. }%
+\reviewnew{named access is granted after the stack selects the socket.
 Two services can therefore receive distinct ranges on a shared page and
 hold independent handles to their own bytes. Neither handle grants
 access to the neighboring range. A process authorized to map the area
 can edit both. Section~\ref{sec:eval:tcp} describes the planned check of
-range access and independent release on a shared page.
+range access and independent release on a shared page.}
 
 For file data, \sendfile can serve the same range to several clients using
 independent offsets~\cite{sendfileapi}. For pipe data, \splice preserves
