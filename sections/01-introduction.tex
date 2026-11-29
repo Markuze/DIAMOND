@@ -29,8 +29,10 @@ the I/O buffers and gives the store a handle to a completed range of
 bytes, which we call an \emph{object}. A cache entry can outlive the
 block read that filled it, and a reply can outlive the cache entry.
 Suppose two TCP clients request the same value. Both replies
-can use the same handle. Once both sends hold their own references, the
-store can release the handle at eviction. One client can finish while
+can use the same handle. \reviewold{Once both sends hold their own references, the
+store can release the handle at eviction. }%
+\reviewnew{Eviction removes the key from the index. Once a send holds its own kernel
+reference, it can finish even after the handle is released.} One client can finish while
 the other stalls, and TCP keeps the pages it needs for retransmission.
 A reference-counted handle over registered application pages could
 support the same replies and eviction. The application would still supply
