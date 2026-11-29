@@ -5,20 +5,15 @@ borrow application pages that must remain unchanged until I/O finishes.
 Others rely on network hardware to isolate received payload.
 
 We present \sys, a Linux architecture for reusing kernel-owned buffers.
-\reviewold{\sys reverses the direction of buffer lending, giving each buffer a
-lifetime \emph{independent} of any single process.}
-\reviewnew{\sys reverses the direction of buffer lending. The kernel recycles
+\sys reverses the direction of buffer lending. The kernel recycles
 each page after its last use, giving it a lifetime \emph{independent} of
-any single process.} A packet can remain
+any single process. A packet can remain
 queued for one service after the process that mapped its pages exits.
 \emph{Named} mode lets an unprivileged application retain and send a
 byte range by handle without mapping its pages. \emph{Mapped} mode
-\reviewold{lets a service read and edit payload in a dedicated I/O area while
-kernel control state stays private. A network area can carry every flow
-on the device, so registration requires network administration privilege.}
-\reviewnew{exposes a writable I/O area. Kernel control state stays outside
+exposes a writable I/O area. Kernel control state stays outside
 the mapping. Network mappers can change other services' queued payload,
-so registration requires network administration privilege.}
+so registration requires network administration privilege.
 Both modes work without specialized hardware.
 
 In full-speed TCP tests, sending prepared objects by name used less CPU

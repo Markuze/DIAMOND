@@ -130,9 +130,7 @@ and client concurrency independently.}
 mapped pages remain held by TCP and which can return to the device.
 An independent protection test changes header bytes in the mapping after
 the kernel takes its private copy and checks which bytes the stack uses.
-\reviewold{A separate test will queue a packet on another service's socket, let
-the mapper exit, and check the bytes at the receiver.}
-\reviewnew{In a two-service test, A will register and map a receive area.
+In a two-service test, A will register and map a receive area.
 B will use an ordinary TCP socket on the same device. We will confirm
 that B's unread payload occupies pages from the area. While B leaves
 the data queued, A will close the only registration and exit. With no
@@ -141,7 +139,7 @@ taking buffers from it and that the kernel releases its locked-memory
 reservation. B will then read and verify the expected bytes. We will
 track the pages until the socket and device release their remaining
 references and verify that the kernel frees every page of the retired
-area.}
+area.
 \todom{Add the private-header and buffer-reclamation checks, including
 exhaustion, cross-CPU returns and teardown with outstanding references.}
 
