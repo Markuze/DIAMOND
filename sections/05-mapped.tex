@@ -63,26 +63,24 @@ change the bytes in flight.
 \label{sec:mapped:recycle}
 
 Releasing a handle ends the server's use of the object's offsets. The
-kernel keeps \reviewold{a sent network object's page list even after its handle is
-gone and its sends have finished queueing.}
-\reviewnew{the page list of a sent mapped receive object after its handle
-and operations are gone.} A background reclaimer checks for
+kernel keeps the page list of a sent mapped receive object after its handle
+and operations are gone. A background reclaimer checks for
 references beyond those held by the area and its mappings, such as TCP
-references for retransmission. \reviewold{It skips busy objects. Once every page
-is clear, it releases the object's receive-pool references and metadata.}
-\reviewnew{Suppose TCP still holds the last page of a large value. The object
+references for retransmission.
+Suppose TCP still holds the last page of a large value. The object
 keeps its receive-pool references even to the first pages, which TCP has
 already released. The reclaimer skips that object and can collect others.
 Once all the object's pages pass the check, it drops those pool references
-together and releases the object's metadata.}
+together and releases the object's metadata.
 The driver can reuse a page when its last pool user releases it and no
 outside reference remains. Pages posted to the device or awaiting
 reclamation can exhaust the area even when the store has free entries.
 
 Closing the last registration stops the driver from taking new buffers
 from the area. A packet queued on another socket keeps its pages even
-if the mapper exits. \reviewnew{Once the area closes, the kernel frees
-returning pages as outstanding references and device mappings drain.} With a raw receive-buffer lease the server must
+if the mapper exits. Once the area closes, the kernel frees
+returning pages as outstanding references and device mappings drain.
+With a raw receive-buffer lease the server must
 wait for a send's buffer-reuse notification and return the lease itself.
 For mapped objects the kernel does that work. In the proposed block path,
 the pages would remain live through device completion and any later use

@@ -68,11 +68,8 @@ the reply, and TCP needs the pages that carry the bytes.
 \item \textbf{Page lifetime.} TCP takes references to the pages as it queues
   their bytes. A send completion reports how much TCP accepted. TCP may
   still need those pages for retransmission after the handle and the send
-  are gone. \reviewold{Once the last consumer releases a page, the kernel can reclaim
-  it. For a mapped receive page, the kernel also checks when the device
-  can receive into it again (\S\ref{sec:mapped:recycle}).}
-\reviewnew{A sent mapped object keeps its pool references until all its
-  pages pass the reclamation check (\S\ref{sec:mapped:recycle}).}
+  are gone. A sent mapped object keeps its pool references until all its
+  pages pass the reclamation check (\S\ref{sec:mapped:recycle}).
 \end{enumerate}
 
 The same distinction holds for other endpoints. A successful UDP send
@@ -95,7 +92,7 @@ head capacity bounds how many objects the store can describe. The segment
 capacity bounds how many buffer ranges those objects can span. After the
 handle and the operations release an ordinary object, its entries can be
 reused while a socket still holds its pages. A sent mapped receive object
-keeps its entries \reviewold{until the kernel can recycle its buffers}
-\reviewnew{until the kernel releases the object's pool references}. Socket queues,
+keeps its entries until the kernel releases the object's pool references.
+Socket queues,
 buffers for copied data and mapped I/O areas have their own memory costs
 (\S\ref{sec:named:memory}, \S\ref{sec:mapped:recycle}).

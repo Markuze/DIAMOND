@@ -25,13 +25,11 @@ saturate the link.
 For the planned comparisons, each implementation will process the same
 requests at the same sizes, batching and queue depth. We will match
 worker and interrupt placement, exclude setup and warm-up, and verify
-the payload separately from timing. \reviewold{Fixed-rate tests will compare CPU
-at a common delivered rate. Full-speed tests will report the rate each
-path can sustain.}
-\reviewnew{We will repeat the TCP comparisons on the final build. At a common
+the payload separately from timing.
+We will repeat the TCP comparisons on the final build. At a common
 delivered rate and at full speed, we will report each path's absolute
 host CPU-seconds per delivered GB and achieved goodput, with uncertainty
-across runs.} We will use the same host counters and correction for
+across runs. We will use the same host counters and correction for
 idle time that overlaps interrupt activity within each comparison.
 \todom{Report the final builds, testbed and device ceilings, worker and
 interrupt placement, repetitions and uncertainty for each comparison.}
@@ -48,43 +46,30 @@ charged for each value's bytes and metadata. The named cache charged
 for the receive buffers a value retained. Even a short value could
 count as a whole page.
 
-\paragraph{Planned cache comparison.} \reviewold{We will give the copying, named
-and mapped caches the same \emph{physical} memory budget, key sequence
-and eviction policy. Several clients will request the same value.
-While a slow reader is receiving it, a writer will replace it. We will
-check that the slow reader gets the old version and the next reader gets
-the new one. Both object modes can keep old pages in use after eviction.
-For named objects we will account for unused space on retained pages.
-For mapped objects we will also account for the receive area, including
-buffers still waiting to return to the device. A physical page shared by
-the cache and a socket counts once.}
-\reviewnew{When does retaining a received value pay for the pages it occupies?
+\paragraph{Planned cache comparison.}
+When does retaining a received value pay for the pages it occupies?
 We will compare the copying, named and mapped caches with a fourth
 server that copies each incoming value once into a compact registered
 pool and serves hits with \sendzc. All four will have the same physical
 memory budget and eviction policy. We will count distinct physical pages,
 including partly occupied pages, idle pool pages, metadata and pages
 still held by sockets or awaiting reclamation after eviction. A page
-shared by several requests counts once.}
+shared by several requests counts once.
 
-\reviewold{For unchanged values we will report useful cached bytes, completed
-requests per second, CPU per request and median and tail latency at a
-common load. A separate experiment will compare mapped and copying
-servers that compute and fill the same checksum field.}
-\reviewnew{At each offered load, all four caches will see the same key sequence.
+At each offered load, all four caches will see the same key sequence.
 We will vary the working set and the number of \code{GET}s per \code{SET}.
 Timing will include capture or copying, eviction, and refilling misses
 from the same backing store. During replacement, a slow reader must get
 the old value and a later reader the new one. We will report useful
 cached bytes, hit rate, completed requests per second, host CPU per
-completed request, and median and 99th-percentile latency.}
+completed request, and median and 99th-percentile latency.
 
-\reviewnew{To measure the value of writable access, the mapped, copying and compact
+To measure the value of writable access, the mapped, copying and compact
 registered-buffer caches will compute and fill the same checksum on each \code{SET}
 before publishing the new version. The mapped server will edit the
 received bytes in place. The other two will edit their compact copies.
 We will verify identical replies and compare CPU per request and tail
-latency for both edited and unchanged records at the same load.}
+latency for both edited and unchanged records at the same load.
 \todom{Add matched cache capacity and request results by value size and
 worker count. Include metadata, reserved memory, slow readers and
 CPU-local recycling.}
@@ -139,17 +124,15 @@ will send prepared data and, separately, captured values with their
 original fragmentation. The baselines are copying, per-send pinning
 and a pre-registered source, at matched batching and depth.
 
-\reviewold{For forwarding, the named and mapped-object relays will receive and send
-the same ranges as the copying and pipe relays, preserving order and
-backpressure.}
-\reviewnew{For unchanged forwarding, the named, mapped-object, copying and pipe
+For unchanged forwarding, the named, mapped-object, copying and pipe
 relays will preserve byte order and backpressure. A raw-slot relay will
 use the same modified virtio-net driver, receive-area size, batching and
 delivered rate as the mapped-object relay. Both will forward the same
 bytes. The raw relay will use \sendzc, handle its reuse notifications
 and return the slots itself. The object relay will leave reclamation to the kernel.
 Alongside relay-host CPU per delivered GB, we will report the
-notifications handled and the CPU spent by the kernel reclaimer.} Small request/reply tests will compare latency and relay
+notifications handled and the CPU spent by the kernel reclaimer.
+Small request/reply tests will compare latency and relay
 CPU per completed exchange, with a direct connection as a reference.
 A planned F-Stack comparison will run the same relay over user-space TCP
 and account for polling cores, reserved buffers and copies needed to
@@ -160,14 +143,13 @@ comparisons with byte checks, hardware and polling policy.}
 \todom{Insert TCP request/reply results at common loads. Vary message size
 and client concurrency independently.}
 
-\paragraph{Planned lifetime checks.} \reviewold{A slow-reader test will track which
-mapped pages remain held by TCP and which can return to the device.}
-\reviewnew{With a slow TCP reader, we will trace a multi-page mapped value after
+\paragraph{Planned lifetime checks.}
+With a slow TCP reader, we will trace a multi-page mapped value after
 the relay releases the handle and the send finishes queueing. When TCP holds only the tail, we will count
 both the pages it still needs and the pages held solely by the object.
 We will measure how long those pages remain unavailable to the driver
 and compare a second flow's delivered rate with and without the slow
-reader in the same receive area.}
+reader in the same receive area.
 An independent protection test changes header bytes in the mapping after
 the kernel takes its private copy and checks which bytes the stack uses.
 In a two-service test, A will register and map a receive area.
@@ -180,8 +162,8 @@ reservation. B will then read and verify the expected bytes. We will
 track the pages until the socket and device release their remaining
 references and verify that the kernel frees every page of the retired
 area.
-\reviewnew{At each stage we will record the locked-memory charge and the
-resident bytes remaining in the retired area separately.}
+At each stage we will record the locked-memory charge and the
+resident bytes remaining in the retired area separately.
 \todom{Add the private-header and buffer-reclamation checks, including
 exhaustion, cross-CPU returns and teardown with outstanding references.}
 
