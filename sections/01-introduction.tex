@@ -15,8 +15,9 @@ application and back into the kernel, even if the store only inspects the
 key~\cite{cai21,libra}. Direct I/O can instead read into a registered
 application buffer, and a zero-copy send can use the same pages. The
 buffer must satisfy the storage device's alignment requirements, and the
-store must leave the bytes intact until the network releases
-them~\cite{openapi,msgzerocopy,sendzcdoc}. Receive interfaces can impose
+store \reviewold{must leave the bytes intact until the network releases
+them} \reviewnew{must wait for a reuse notification before overwriting
+the bytes}~\cite{openapi,msgzerocopy,sendzcdoc}. Receive interfaces can impose
 hardware requirements as well. Linux's hardware-assisted zero-copy
 receive needs a network device that can split headers from payload and
 steer selected flows to dedicated queues~\cite{zcrx,maio}.
@@ -26,8 +27,12 @@ the I/O buffers and gives the store a handle to a completed range of
 bytes, which we call an \emph{object}. A cache entry can outlive the
 block read that filled it, and a reply can outlive the cache entry.
 Once a send has acquired its own reference, the store can release the
-handle. TCP can still retransmit the old value. The kernel reclaims the
-pages after the last reference is gone, even if the store has exited.
+handle. TCP can still retransmit the old value.
+\reviewold{The kernel reclaims the pages after the last reference is gone,
+even if the store has exited.}
+\reviewnew{The store can exit without waiting for a reuse notification or
+returning a buffer. When TCP drops the last reference, the kernel
+recycles the pages.}
 
 \paragraph{Named mode.} When the store needs only the key, it can retain
 the value and send it by handle. If a field in the value selects a
@@ -39,8 +44,11 @@ existing drivers. It retains eligible fragments by reference and copies
 readable fragments whose original storage cannot safely be shared.
 
 \paragraph{Mapped mode.} A store that verifies or updates a record's
-checksum in place can map a dedicated I/O area. The mapping covers
-every record in that area. The kernel keeps socket state and device
+checksum in place can map a dedicated I/O area.
+\reviewold{The mapping covers every record in that area.}
+\reviewnew{The mapper can also change payload queued for another socket,
+even bytes that a different service holds by a read-only handle.}
+The kernel keeps \reviewnew{object bounds,} socket state and device
 request descriptors outside the writable pages. On network receive,
 the driver must supply pages from this area and the kernel parses private
 copies of packet headers. This segregation works in software, including
