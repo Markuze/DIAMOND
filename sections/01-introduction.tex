@@ -1,79 +1,77 @@
 \section{Introduction}
 \label{sec:intro}
 
-Consider a storage server that reads a block once and sends it to several
-clients. The data is already in memory after the read. The server needs to
-choose the recipients and the byte range each should receive. Neither decision
-requires a private copy of the block. Yet the kernel must be able to finish one
-client's send after the server has dropped the block from its index. A similar
-problem arises in a relay that receives a message on one socket and forwards it
-on another. In both cases the application decides what to do with the data, while
-the kernel knows when the last I/O operation has finished using it.
+An in-memory key-value store receives a large value once and may send it to
+many readers. Suppose a writer replaces that value halfway through a slow
+client's read. New readers should get the replacement, but TCP may still
+need the old bytes to finish the response or retransmit a lost packet.
+The store knows when the old value leaves its index. The kernel knows
+when TCP has finished with its pages.
 
-Ordinary I/O keeps these responsibilities separate by copying data across the
-application boundary, at a cost in CPU time and memory bandwidth~\cite{cai21,libra}.
-Zero-copy sends can avoid a copy by borrowing application pages. The kernel pins
-the pages and tells the application when it can overwrite them~\cite{msgzerocopy,sendzcdoc}.
-Giving an application direct access to receive buffers raises a different
-question: what else can it see or change? On a network device, the same buffer
-can carry both payload and the headers the kernel parses. Some receive interfaces
-rely on the device to split off those headers and steer an application's flows to
-dedicated queues~\cite{zcrx,maio}.
+Ordinary sockets make that distinction easy to manage. Receiving the value
+copies it into the store, and sending it copies the bytes back to the kernel
+for each reader. Those copies consume CPU time and memory
+bandwidth~\cite{cai21,libra}. A zero-copy send lets TCP borrow the store's
+pages. The kernel pins them, and the store must wait for a notification
+before overwriting bytes still in use~\cite{msgzerocopy,sendzcdoc}.
+Avoiding the receive copy brings a different cost. Linux's hardware-assisted
+zero-copy receive places payload in application buffers. It needs the
+network device to split headers from payload and steer selected flows to
+dedicated queues~\cite{zcrx,maio}. A service forwarding data from such a
+queue can return the receive buffer only after the send releases it.
 
-A packet can outlive the process that supplied its buffer.
-Suppose one service supplies the buffers for a shared receive queue. A packet
-for a second service can then arrive in pages the first can read or change.
-If the first service exits while the packet is queued, the kernel must keep
-the borrowed pages pinned for as long as the receiving socket needs them.
-With a kernel-owned pool, the socket's own reference keeps the packet alive
-without borrowing pages from either service. A trusted process may map the
-pool for only part of the packet's lifetime. The data remains available to
-the recipient if that process exits, or if no process ever maps the pool.
+\sys follows the principle \emph{lend, don't borrow}. The kernel retains
+a completed byte range as an \emph{object} and gives the application a
+handle. The store can keep that handle in its index and use it for many
+reads. Each send takes its own reference and keeps its place if its reader
+stalls. Once those sends hold their references, the store can replace the
+index entry and release the old handle. TCP can still retransmit from the
+old pages. These references determine the buffer's lifetime. The kernel
+recycles its pages after the last use, without a separate notification to
+the store.
 
-\sys follows the principle \emph{lend, don't borrow}. The kernel owns the buffers
-throughout and lends access to the data they hold. It presents a completed range
-as an \emph{object}. The application can name the object in a later I/O request,
-even after the socket or device operation that produced it is gone. A request
-that has acquired its references can finish after the application gives up the
-name. The kernel can therefore reclaim the pages without asking the application
-to track their last use. The choice of how to lend access turns on what the
-application is authorized to do.
+\paragraph{Named mode.} The key-value store needs to read the key, but it
+can serve the value without inspecting it. The kernel delivers a handle
+for the value after TCP has assigned the bytes to the store's socket.
+An unprivileged store can send any range of that object or copy out a
+field it needs. The kernel checks the handle and the range on each request.
+The backing pages stay unmapped, even when they also contain unrelated
+data. Named receive works with existing drivers. It retains eligible
+payload by reference and copies fragments inside the kernel when their
+original storage cannot safely be shared.
 
-\paragraph{Named mode.} An unprivileged application receives a handle to the
-object. It can copy out a small field, send a range to a socket, or write the
-object to an authorized block device. Each operation checks the handle and its
-bounds. The pages stay unmapped, so the application can direct the movement of a
-large object without gaining write access to its contents. A relay that forwards
-a body unchanged needs no more authority than this.
-
-\paragraph{Mapped mode.} A trusted application can also read and edit data in
-place. The kernel sets aside a writable I/O area and keeps its own control
-structures outside it. On network receive, the driver supplies pages from this
-area and the kernel parses private copies of packet headers. This segregation
+\paragraph{Mapped mode.} A relay that edits a message before forwarding
+it needs access to the bytes themselves. With a handle and offsets into a
+dedicated I/O area, it can receive, edit and send eligible payload in place.
+The kernel keeps socket state and the structures that describe the buffers
+outside the writable area. On network receive, the driver must supply pages
+from this area and the kernel parses private copies of packet headers. This segregation
 works in software, including on devices without header splitting or
-per-application flow steering. The mapping grants access to the entire area,
-which can carry other flows on the device. A mapper must have authority over
-that data and keep bytes stable while an outstanding operation uses them.
+per-application flow steering. The mapping exposes the whole area, which
+can carry other sockets' traffic. Registering it therefore requires network
+administration privilege (\capnetadmin), as does Linux's zero-copy
+receive~\cite{zcrxreg}. A mapper must keep bytes stable while a send uses
+them. When it unmaps the area, each socket retains its own references.
 
-The contribution is a common object interface for these two levels of trust.
-IO-Lite established the value of immutable shared buffers, PASTE lets an
-application retain received buffers, and MAIO separates writable I/O memory
-from kernel state~\cite{iolite,paste,maio}. \sys can publish an object after the
-kernel has processed the input and knows which endpoint received it. A store can
-lend a checked handle alone or, for data in a dedicated area, a handle and writable offsets.
-The same lifetime rules apply across both modes. TCP streams, UDP datagrams and
-block I/O illustrate the design: each retains its own boundaries, permissions and
-completion rules.
+IO-Lite shared immutable I/O buffers, and PASTE showed that a key-value
+store could retain and resend a received buffer~\cite{iolite,paste}.
+\sys separates the decision about where a device places bytes from the
+decision about who may use them. Once the kernel knows the receiving
+endpoint, it can lend a particular range by handle. A service authorized
+for the whole area can use the same object operations with writable access.
+A storage server can likewise read a block once and serve it to several
+clients. TCP streams, UDP datagrams and block ranges retain their own
+boundaries and completion rules in either mode.
 
-Our Linux prototypes expose these operations through \iouring.
-Section~\ref{sec:impl} describes the paths implemented for each endpoint.
-Section~\ref{sec:eval} examines the cost of retaining, editing and delivering data,
-including the cases where copying or using registered application buffers is
-competitive. On an earlier TCP prototype, named sends used 15--27\% less sending-host
-CPU per delivered byte than sends that pinned pages per operation, for objects
-from 4\KiB to 1\MiB at full speed. In a separate test at 1\GBs, a relay using
-mapped objects spent 15\% less CPU per delivered byte than a relay using
-\splice. The datagram and storage experiments ask how far these savings extend.
-\todom{Replace the earlier-prototype example with representative final TCP, UDP
-and block I/O results, each with its baseline and useful-byte denominator.
-Check the abstract's cross-path claim against registered buffers and small objects.}
+Our Linux prototypes expose these operations through \iouring
+(\S\ref{sec:impl}). In the TCP send tests, named objects used less
+sending-host CPU per delivered byte for large objects than sends that
+pinned application pages on each request. A pre-registered buffer that the
+sender could reuse unchanged was competitive. In a separate paced relay
+test, forwarding mapped objects used less relay-host CPU per delivered byte
+than \splice (\S\ref{sec:eval}). Block-device pilots exercised named reads
+and writes. End-to-end UDP validation and final performance comparisons for
+datagrams and storage remain open.
+\todom{Add final-build TCP, UDP and block I/O results, each with its baseline
+and useful-byte denominator. Check the abstract's cross-path claim against
+registered buffers and small objects.}
