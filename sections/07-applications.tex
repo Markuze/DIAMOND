@@ -46,7 +46,9 @@ Suppose instead that two UDP clients request the same cached value.
 The store could keep its cached handle, copy the value into application
 memory once with \code{READ\_OBJECT}, and use \code{CREATE} to make a
 reply object for each client. Each reply would copy the value back into
-kernel memory.
+kernel memory. \reviewnew{These copies follow from the current interface's
+choice to consume the handle. A reusable UDP send could take its own
+reference, send a complete datagram and leave the cached handle live.}
 
 \subsection{Block I/O: filling the cache and writing it back}
 \label{sec:named:block}

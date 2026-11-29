@@ -31,10 +31,20 @@ headers from payload. An application that forwards a receive slot with
 slot~\cite{zcrx,sendzcdoc}. ZeroNIC also processes transport headers in
 software and uses the NIC to place payload in application buffers~\cite{zeronic}.
 
-In \sys the driver provides buffers and the kernel
+\reviewnew{MAIO mapped dedicated I/O pages into a privileged process and
+kept kernel metadata outside the mapping. Its design proposed dedicated
+receive queues to isolate applications and allowed privileged use without
+them. It assumed the NIC could split transport headers from payload.
+Sending a buffer transferred ownership to the kernel, which could
+return it to the pool without a transmit-completion notification~\cite{maio}.}
+
+\reviewold{In \sys the driver provides buffers and the kernel }%
+\reviewnew{On our modified virtio-net path the driver supplies buffers and the kernel}
 keeps the header copies it parses in private memory. That choice extends
 writable receive to devices without hardware header splitting. It incurs the
 work of copying headers, and the mapper is trusted with the whole area.
+\reviewnew{A reusable TCP send takes a reference to a completed range and
+leaves the cache's handle available for later requests.}
 For a sent mapped object, the kernel waits until all its pages
 are clear of outside references before releasing the object's hold on the
 receive buffers (\S\ref{sec:mapped:recycle}).

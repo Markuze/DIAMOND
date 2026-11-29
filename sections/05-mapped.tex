@@ -17,7 +17,8 @@ descriptors remain in private kernel memory.
 
 Network input poses a further problem. A packet can arrive with protocol
 headers and payload in a single writable buffer. The driver copies an initial
-prefix into private memory. As parsing proceeds, the network stack brings any
+prefix into private memory. As parsing proceeds, the network stack \reviewold{brings }%
+\reviewnew{must bring} any
 additional header bytes it needs into private storage. The driver also snapshots
 device control fields, including how many buffers hold a packet. A mapper can
 still see or change the original header bytes, but later writes cannot change
@@ -31,7 +32,10 @@ For mapped receive, each queue must support switching to the area's
 buffer pool and returning outstanding buffers to the pool that supplied
 them. The driver and stack must validate and use the same private values
 for every field that controls parsing, including fields reached later
-in a packet. Our modified virtio-net driver uses one area across all
+in a packet. \reviewnew{The driver advertises whether its pool keeps parsed
+headers private. If any queue cannot accept a compatible pool,
+device-backed registration fails. Named capture needs no such registration.}
+Our modified virtio-net driver uses one area across all
 receive queues without hardware flow steering. A mapper can read or
 change payload from any flow on the device, including bytes a named
 store retains there.

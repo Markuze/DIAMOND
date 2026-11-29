@@ -20,14 +20,22 @@ The store still supplies the buffer and must wait for a reuse notification
 before overwriting its bytes~\cite{openapi,msgzerocopy,sendzcdoc}.
 On receive, Linux can place selected flows in application buffers if the
 network device splits headers from payload and steers those flows to
-dedicated queues. The application returns the slots~\cite{zcrx,maio}.
+dedicated queues. The application returns the slots\reviewold{~\cite{zcrx,maio}. }%
+\reviewnew{~\cite{zcrx}. MAIO lent kernel I/O buffers to a privileged
+process. Its zero-copy send transferred the buffer back to the
+kernel~\cite{maio}.}
 
 \sys follows the principle \emph{lend, don't borrow}. The kernel keeps
 the I/O buffers and gives the store a handle to a completed range of
 bytes, which we call an \emph{object}. A cache entry can outlive the
 block read that filled it, and a reply can outlive the cache entry.
-Once a send has acquired its own reference, the store can release the
-handle. TCP can still retransmit the old value. Kernel ownership also
+\reviewold{Once a send has acquired its own reference, the store can release the
+handle. TCP can still retransmit the old value. }%
+\reviewnew{Suppose two TCP clients request the same value. Both replies
+can use the same handle. Once both sends hold their own references, the
+store can release the handle at eviction. One client can finish while
+the other stalls, and TCP keeps the pages it needs for retransmission.}
+Kernel ownership also
 matters to other services on the device. A packet for a second service
 can arrive in a receive area that the store has mapped. The second
 service can read that packet after the store exits because the kernel
