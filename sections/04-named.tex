@@ -14,10 +14,11 @@ On a TCP \code{SET}, the server reads the key and value length, then
 captures that many bytes as an object. Each subsequent \code{GET} can
 send the value by handle and make progress independently of other sends.
 
-With UDP, the server can capture the whole request and copy out just the
-key. The UDP interface targeted by the relay takes a whole reply object
-and consumes its handle on transfer. To keep serving the cached value,
-the server needs a separate reply object.
+With UDP, the relay can capture the whole datagram, read just the key
+and forward the object to one recipient. The datagram send consumes its
+handle on transfer. The interface has no operation to duplicate the
+handle for a second send.
+
 On a cache miss, an aligned block read supplies a handle once the entire
 range is ready. To write a cached record back, the server submits the whole
 object if its length and layout meet the device's requirements.

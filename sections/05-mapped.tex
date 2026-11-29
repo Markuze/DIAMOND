@@ -27,10 +27,14 @@ splitting.
 \subsection{Who can map the area}
 \label{sec:mapped:trust}
 
-Network receive requires a driver that can take buffers from the area.
-Our modified virtio-net driver uses one area across all receive queues,
-without hardware flow steering. A mapper can read or change payload from
-any flow on the device, including bytes a named store retains there.
+For mapped receive, each queue must support switching to the area's
+buffer pool and returning outstanding buffers to the pool that supplied
+them. The driver and stack must validate and use the same private values
+for every field that controls parsing, including fields reached later
+in a packet. Our modified virtio-net driver uses one area across all
+receive queues without hardware flow steering. A mapper can read or
+change payload from any flow on the device, including bytes a named
+store retains there.
 The kernel excludes these pages from ordinary sockets' read-only page
 remapping. Registering or importing the area requires network
 administration privilege (\capnetadmin), the same check Linux makes for
@@ -62,11 +66,12 @@ change the bytes in flight.
 \subsection{Returning buffers to the device}
 \label{sec:mapped:recycle}
 
-Releasing a handle ends the server's use of the object's offsets. The
-kernel keeps the page list of a sent mapped receive object after its handle
-and operations are gone. A background reclaimer checks for
-references beyond those held by the area and its mappings, such as TCP
-references for retransmission.
+After releasing a handle, the server must stop using its offsets to
+locate that value. The mapping stays writable, and the same offsets may
+later contain another record. The kernel keeps the page list of a sent
+mapped receive object after its handle and operations are gone. A
+background reclaimer checks for references beyond those held by the
+area and its mappings, such as TCP references for retransmission.
 Suppose TCP still holds the last page of a large value. The object
 keeps its receive-pool references even to the first pages, which TCP has
 already released. The reclaimer skips that object and can collect others.
@@ -76,10 +81,19 @@ The driver can reuse a page when its last pool user releases it and no
 outside reference remains. Pages posted to the device or awaiting
 reclamation can exhaust the area even when the store has free entries.
 
-Closing the last registration stops the driver from taking new buffers
-from the area. A packet queued on another socket keeps its pages even
-if the mapper exits. Once the area closes, the kernel frees
-returning pages as outstanding references and device mappings drain.
+The kernel detaches the area from the driver once all registrations and
+exported descriptors are closed. A bound object store can keep the area
+open. Once the last area user leaves, the kernel releases the locked-memory
+reservation.
+A packet queued on another socket still keeps its pages. The kernel frees
+them as outstanding references and device mappings drain.
+
+If the service registers a new area in the meantime, both areas can
+occupy physical memory at once. With kernel memory accounting enabled,
+backing pages charged to the same memory control group count toward its
+limit until they are freed. The service can use its locked-memory
+allowance for the new area while pages from the old one remain resident.
+
 With a raw receive-buffer lease the server must
 wait for a send's buffer-reuse notification and return the lease itself.
 For mapped objects the kernel does that work. In the proposed block path,
