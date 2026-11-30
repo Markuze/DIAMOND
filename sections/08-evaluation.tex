@@ -6,9 +6,7 @@
 \label{sec:eval}
 
 A cache hit avoids a device read, but serving a value still consumes
-memory between requests and CPU time on each reply. \reviewnew{We ask how
-much CPU each path saves or costs and what it requires of the
-application, driver and device. }We measured TCP
+memory between requests and CPU time on each reply. We measured TCP
 cache capacity, named sends and mapped-object forwarding. The UDP tests
 exercise relay behavior. The block pilots timed named transfers against
 registered buffers and checked the data in separate runs. The figures
@@ -187,13 +185,16 @@ delivered GB and achieved goodput for the same useful byte range.}
 \label{fig:tcp}
 \end{figure*}
 
-\paragraph{Measured paths.} A send-only test isolated the output side
+\paragraph{Measured paths.} \reviewnew{These TCP send and forwarding
+measurements predate the separate task and interrupt caches described
+in \S\ref{sec:impl}. }A send-only test isolated the output side
 of a cache hit by preparing the data before timing. At full speed,
 named sends used less sending-host CPU per delivered byte than \sendzc
 with per-send pinning at each tested size from 4\KiB to 1\MiB.
 \reviewold{A separate test compared batched sends at saturation. }%
-\reviewnew{In a separate batched-send test, named sends and sends from an
-unchanged registered buffer had similar CPU costs at paced rates. }
+\reviewnew{In a separate test with matched batching, neither named
+sends nor sends from an unchanged registered buffer consistently used
+less CPU per delivered byte at the tested paced rates. }
 At 1 and 4\KiB\reviewnew{ under saturation},
 \sendzc used less CPU per delivered byte when it reused a registered
 buffer whose contents never changed.

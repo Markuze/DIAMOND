@@ -10,10 +10,8 @@ TCP \code{GET}s without copying the payload.
 \label{sec:mapped:segregation}
 
 The kernel sets aside memory for device I/O, as DAMN did to protect the
-kernel from a device~\cite{damn}. \reviewold{In \sys a trusted server can map this
-area of zeroed pages for reading and writing. }%
-\reviewnew{A \sys server with mapping authority can read and write these
-initially zeroed pages. }The mapping exposes every
+kernel from a device~\cite{damn}. In \sys a trusted server can map this
+area of zeroed pages for reading and writing. The mapping exposes every
 record in the area. Object bounds, socket state and device request
 descriptors remain in private kernel memory.
 
@@ -47,7 +45,8 @@ remapping. Registering or importing the area requires network
 administration privilege (\capnetadmin), the same check Linux makes for
 \iouring zero-copy receive~\cite{zcrxreg}. \reviewnew{This privilege already
 allows an administrator to change firewall and routing rules for packets
-in transit. The mapping also exposes payload already queued for delivery. }
+in transit. The mapping lets the process change payload even after it
+has been queued for another socket. }
 Passing a registered ring descriptor
 delegates mapping authority. Registration charges the area against the
 locked-memory allowance.

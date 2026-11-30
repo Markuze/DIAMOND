@@ -12,18 +12,16 @@ the mapping process exits.
 \emph{Named} mode lets an unprivileged application retain and send a
 byte range by handle without mapping its pages. \reviewold{\emph{Mapped} mode
 exposes a writable I/O area. }%
-\reviewnew{Named capture works with stock network drivers. In \emph{mapped}
-mode, a driver receives into a dedicated kernel area where the application
-can edit and send eligible payload in place. }Kernel control state stays outside
+\reviewnew{Named TCP capture needs no driver changes. For \emph{mapped}
+TCP capture, the driver must supply receive buffers from a dedicated kernel area. The
+application can edit and send eligible payload from those pages. }Kernel control state stays outside
 the mapping. Network mappers can change other services' queued payload,
 so registration requires network administration privilege\reviewnew{ (\capnetadmin)}.
 Neither mode needs hardware header splitting or flow steering.
 
-\reviewold{We demonstrate \sys{}'s generality across TCP streams, UDP datagrams, and block I/O, consistently reducing CPU time per delivered byte compared to alternatives. }%
-\reviewnew{We illustrate the design with TCP, UDP and block I/O.
-At full speed, named sends of larger prepared TCP values used less CPU
-per delivered byte than per-send pinning. Small batched sends favored
-registered buffers at saturation. At a fixed TCP rate, mapped forwarding
-cost less CPU per delivered byte than pipe forwarding.}
+We \reviewold{demonstrate \sys{}'s generality across }%
+\reviewnew{illustrate the design with }TCP streams, UDP datagrams, and
+block I/O\reviewold{, consistently reducing CPU time per delivered byte
+compared to alternatives}.
 \textcolor{red}{[Update after Section 8 is done.]}
 

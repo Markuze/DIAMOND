@@ -99,12 +99,12 @@ TCP remapping therefore accepts suitably aligned, full payload pages~\cite{tcpmm
 \reviewold{Hardware-assisted \recvzc directs selected flows' payload to designated
 buffers as packets arrive~\cite{zcrx}. }%
 \reviewnew{On Linux's device-backed \recvzc path, \iouring manages the
-registered buffers. The network stack cannot read the payload fragments
-that this provider supplies. The NIC splits headers into kernel memory
-and steers the selected flows to the registered queue~\cite{zcrx}.
-In \sys the stack can read the dedicated I/O pages and select a socket
-after a packet arrives. The writable area excludes socket state and
-device descriptors.}
+registered buffers. The network stack treats their payload fragments as
+unreadable, so the NIC must place headers in kernel memory. Flow steering
+keeps unrelated traffic off the registered queue~\cite{zcrx}.
+In \sys the driver can use one kernel-owned area for multiple flows.
+The stack can read its pages and deliver each packet to its socket.
+Socket state and device descriptors stay outside the writable area.}
 
 A later \code{GET} also needs a way to locate one value among many. A
 file offset and length serve this purpose for \sendfile~\cite{sendfileapi}.
