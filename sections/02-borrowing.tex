@@ -96,8 +96,15 @@ A TCP value can start or end partway through a page. Even a complete UDP
 datagram can share a page with other data. A checked byte range can
 expose just the value. A mapping exposes whole pages. Linux's read-only
 TCP remapping therefore accepts suitably aligned, full payload pages~\cite{tcpmmap}.
-Hardware-assisted \recvzc directs selected flows' payload to designated
-buffers as packets arrive~\cite{zcrx}.
+\reviewold{Hardware-assisted \recvzc directs selected flows' payload to designated
+buffers as packets arrive~\cite{zcrx}. }%
+\reviewnew{On Linux's device-backed \recvzc path, \iouring manages the
+registered buffers. The network stack cannot read the payload fragments
+that this provider supplies. The NIC splits headers into kernel memory
+and steers the selected flows to the registered queue~\cite{zcrx}.
+In \sys the stack can read the dedicated I/O pages and select a socket
+after a packet arrives. The writable area excludes socket state and
+device descriptors.}
 
 A later \code{GET} also needs a way to locate one value among many. A
 file offset and length serve this purpose for \sendfile~\cite{sendfileapi}.

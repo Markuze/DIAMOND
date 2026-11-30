@@ -52,7 +52,7 @@
 @misc{zcrx,
   author    = {David Wei and Pavel Begunkov},
   title     = {{io\_uring} Zero Copy {Rx}},
-  howpublished = {Linux kernel documentation, \url{https://docs.kernel.org/networking/iou-zcrx.html}; merged in Linux 6.15},
+  howpublished = {Linux kernel documentation, \url{https://docs.kernel.org/networking/iou-zcrx.html}; merged in Linux 6.15\reviewnew{. See the \href{https://lists.openwall.net/netdev/2025/01/16/391}{original receive-buffer design} and the kernel's \href{https://github.com/torvalds/linux/blob/v7.3/include/net/netmem.h}{network memory accessors}}},
   year      = {2025}
 }
 
@@ -68,7 +68,7 @@
   title     = {{io\_uring} zero-copy receive registration},
   howpublished = {\texttt{io\_register\_zcrx}, \url{https://github.com/torvalds/linux/blob/master/io_uring/zcrx.c}},
   year      = {2026},
-  note      = {Accessed November 16, 2026}
+  note      = {Accessed November 16, 2026\reviewnew{. For network administration privileges, see \href{https://man7.org/linux/man-pages/man7/capabilities.7.html}{capabilities(7)}}}
 }
 
 @misc{zcrxdrivers,

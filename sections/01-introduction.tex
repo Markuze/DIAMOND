@@ -1,8 +1,11 @@
 \section{Introduction}
 \label{sec:intro}
 
-Consider a key-value store with a block device behind its cache. On a
-cache miss, one block read can supply a value for many TCP replies.
+\reviewold{Consider a key-value store with a block device behind its cache. On a
+cache miss, one block read can supply a value for many TCP replies. }%
+\reviewnew{Consider a key-value store where one client sets a value and many
+clients read it over TCP. On a cache miss, one block read can supply
+the value for several replies.}
 A small update can also travel to a replica in a UDP datagram. Now
 suppose a writer replaces the value while a reply or a write to storage
 is still in progress. The store knows which version the
@@ -20,9 +23,12 @@ The store still supplies the buffer and must wait for a reuse notification
 before overwriting its bytes~\cite{openapi,msgzerocopy,sendzcdoc}.
 On receive, Linux can place selected flows in application buffers if the
 network device splits headers from payload and steers those flows to
-dedicated queues. The application returns the slots~\cite{zcrx}. MAIO lent kernel I/O buffers to a privileged
+dedicated queues. \reviewold{The application returns the slots~\cite{zcrx}. MAIO lent kernel I/O buffers to a privileged
 process. Its zero-copy send transferred the buffer back to the
-kernel~\cite{maio}.
+kernel~\cite{maio}. }%
+\reviewnew{A store that forwards a receive slot with a zero-copy send
+waits for the send-side reuse notification before it returns the slot
+to the receive queue~\cite{zcrx,sendzcdoc}.}
 
 \sys follows the principle \emph{lend, don't borrow}. The kernel keeps
 the I/O buffers and gives the store a handle to a completed range of
@@ -40,17 +46,22 @@ can arrive in a receive area that the store has mapped. The second
 service can read that packet after the store exits. After the last use, the kernel reclaims the pages without
 either service returning a slot.
 
-\paragraph{Named mode.} When the store needs only the key, it can retain
+\paragraph{Named mode.} \reviewold{When the store needs only the key, it can retain
 the value and send it by handle. If a field in the value selects a
 replica, the store can read just that field and forward the whole
-record. The kernel checks the handle and the requested range. An
+record. }%
+\reviewnew{The store can retain and send a value by handle. Only bytes
+it chooses to read need to cross into the application. A store can thus
+inspect a routing field and forward the whole record. }The kernel checks the handle and the requested range. An
 unprivileged application therefore gets access to the value even when
 its pages also contain unrelated bytes. Named network capture works with
 existing drivers. It retains eligible fragments by reference and copies
 readable fragments whose original storage cannot safely be shared.
 
-\paragraph{Mapped mode.} A store that verifies or updates a record's
-checksum in place can map a dedicated I/O area.
+\paragraph{Mapped mode.} \reviewold{A store that verifies or updates a record's
+checksum in place can map a dedicated I/O area. }%
+\reviewnew{In a dedicated I/O area, the store can receive an eligible
+record, update its checksum and send it from the same pages.}
 The mapper can also change payload queued for another socket,
 even bytes that a different service holds by a read-only handle.
 The kernel keeps object bounds, socket state and device
@@ -76,7 +87,11 @@ what constitutes a completed range and which operations may use it.
 Our Linux prototypes expose the object interface through \iouring.
 Table~\ref{tab:impl:coverage} identifies the TCP paths exercised in
 both modes, the UDP relay tests and the named block-device pilots.
-The cache trades the cost of copying a value once against the memory
-it occupies on its receive pages. Section~\ref{sec:eval} reports measured
+\reviewold{The cache trades the cost of copying a value once against the memory
+it occupies on its receive pages. }%
+\reviewnew{For larger prepared TCP values, sending by handle used less CPU
+per delivered byte than pinning application pages on each send. For a cache,
+retaining a value on its receive pages can also save a copy on insertion,
+but the extra space it occupies can turn later reads into misses. }Section~\ref{sec:eval} reports measured
 capacity and send costs, then asks how reuse and memory pressure affect that tradeoff when the
 caches have the same physical memory budget.
