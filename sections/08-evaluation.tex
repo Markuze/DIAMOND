@@ -185,17 +185,16 @@ delivered GB and achieved goodput for the same useful byte range.}
 \label{fig:tcp}
 \end{figure*}
 
-\paragraph{Measured paths.} \reviewnew{These TCP send and forwarding
+\paragraph{Measured paths.} These TCP send and forwarding
 measurements predate the separate task and interrupt caches described
-in \S\ref{sec:impl}. }A send-only test isolated the output side
+in \S\ref{sec:impl}. A send-only test isolated the output side
 of a cache hit by preparing the data before timing. At full speed,
 named sends used less sending-host CPU per delivered byte than \sendzc
 with per-send pinning at each tested size from 4\KiB to 1\MiB.
-\reviewold{A separate test compared batched sends at saturation. }%
-\reviewnew{In a separate test with matched batching, neither named
+In a separate test with matched batching, neither named
 sends nor sends from an unchanged registered buffer consistently used
-less CPU per delivered byte at the tested paced rates. }
-At 1 and 4\KiB\reviewnew{ under saturation},
+less CPU per delivered byte at the tested paced rates.
+At 1 and 4\KiB under saturation,
 \sendzc used less CPU per delivered byte when it reused a registered
 buffer whose contents never changed.
 

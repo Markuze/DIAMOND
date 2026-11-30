@@ -20,10 +20,7 @@ The store still supplies the buffer and must wait for a reuse notification
 before overwriting its bytes~\cite{openapi,msgzerocopy,sendzcdoc}.
 On receive, Linux can place selected flows in application buffers if the
 network device splits headers from payload and steers those flows to
-dedicated queues. The application returns \reviewold{the slots~\cite{zcrx}. MAIO lent kernel I/O buffers to a privileged
-process. Its zero-copy send transferred the buffer back to the
-kernel~\cite{maio}. }%
-\reviewnew{each buffer after use~\cite{zcrx}.}
+dedicated queues. The application returns each buffer after use~\cite{zcrx}.
 
 \sys follows the principle \emph{lend, don't borrow}. The kernel keeps
 the I/O buffers and gives the store a handle to a completed range of

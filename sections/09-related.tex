@@ -35,7 +35,7 @@ MAIO mapped dedicated I/O pages into a privileged process and
 kept kernel metadata outside the mapping. Its design proposed dedicated
 receive queues to isolate applications and allowed privileged use without
 them. It assumed the NIC could split transport headers from payload.
-\reviewold{Sending a buffer }\reviewnew{A zero-copy send }transferred
+A zero-copy send transferred
 ownership to the kernel, which could return it to the pool without a
 transmit-completion notification~\cite{maio}.
 

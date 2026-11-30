@@ -43,10 +43,10 @@ server with all traffic on its interface.
 The kernel excludes these pages from ordinary sockets' read-only page
 remapping. Registering or importing the area requires network
 administration privilege (\capnetadmin), the same check Linux makes for
-\iouring zero-copy receive~\cite{zcrxreg}. \reviewnew{This privilege already
+\iouring zero-copy receive~\cite{zcrxreg}. This privilege already
 allows an administrator to change firewall and routing rules for packets
 in transit. The mapping lets the process change payload even after it
-has been queued for another socket. }
+has been queued for another socket.
 Passing a registered ring descriptor
 delegates mapping authority. Registration charges the area against the
 locked-memory allowance.
