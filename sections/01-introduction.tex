@@ -1,11 +1,8 @@
 \section{Introduction}
 \label{sec:intro}
 
-\reviewold{Consider a key-value store with a block device behind its cache. On a
-cache miss, one block read can supply a value for many TCP replies. }%
-\reviewnew{Consider a key-value store where one client sets a value and many
-clients read it over TCP. On a cache miss, one block read can supply
-the value for several replies.}
+Consider a key-value store with a block device behind its cache. On a
+cache miss, one block read can supply a value for many TCP replies.
 A small update can also travel to a replica in a UDP datagram. Now
 suppose a writer replaces the value while a reply or a write to storage
 is still in progress. The store knows which version the
@@ -23,12 +20,10 @@ The store still supplies the buffer and must wait for a reuse notification
 before overwriting its bytes~\cite{openapi,msgzerocopy,sendzcdoc}.
 On receive, Linux can place selected flows in application buffers if the
 network device splits headers from payload and steers those flows to
-dedicated queues. \reviewold{The application returns the slots~\cite{zcrx}. MAIO lent kernel I/O buffers to a privileged
+dedicated queues. The application returns \reviewold{the slots~\cite{zcrx}. MAIO lent kernel I/O buffers to a privileged
 process. Its zero-copy send transferred the buffer back to the
 kernel~\cite{maio}. }%
-\reviewnew{If the store forwards a slot with a zero-copy send, it must
-wait until the send releases the buffer before returning the slot to the
-receive queue~\cite{zcrx,sendzcdoc}.}
+\reviewnew{each buffer after use~\cite{zcrx}.}
 
 \sys follows the principle \emph{lend, don't borrow}. The kernel keeps
 the I/O buffers and gives the store a handle to a completed range of
@@ -55,10 +50,8 @@ its pages also contain unrelated bytes. Named network capture works with
 existing drivers. It retains eligible fragments by reference and copies
 readable fragments whose original storage cannot safely be shared.
 
-\paragraph{Mapped mode.} \reviewold{A store that verifies or updates a record's
-checksum in place can map a dedicated I/O area. }%
-\reviewnew{In a dedicated I/O area, the store can receive an eligible
-record, update its checksum and send it from the same pages.}
+\paragraph{Mapped mode.} A store that verifies or updates a record's
+checksum in place can map a dedicated I/O area.
 The mapper can also change payload queued for another socket,
 even bytes that a different service holds by a read-only handle.
 The kernel keeps object bounds, socket state and device
