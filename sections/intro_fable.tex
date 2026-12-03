@@ -3,16 +3,19 @@
 \section{Introduction}
 \label{sec:intro}
 
-Moving bytes is a large part of what a data center computes. Across
-Google's fleet, calls to \code{memcpy} and \code{memmove} alone take
-4--5\% of all cycles, a count that leaves out every inlined
-copy~\cite{kanev15}. For a network service the share is far larger. A
-single TCP stream can spend 79\% of its cycles copying payload between
-the application and the kernel, and removing that copy from production
-services returned 5--8\% of their cycles~\cite{msgzcnetdev}.
+With the socket interface, every byte that a service receives or sends
+is copied across the kernel boundary: from the kernel's buffers into the
+application, and from the application back into the kernel. This copy
+dominates the cost of the I/O it serves. A single TCP stream can spend
+79\% of its cycles in the kernel routine that copies payload in from the
+application. Removing that one copy, on the send side alone, returned
+5--8\% of the cycles of Google's production services~\cite{msgzcnetdev}.
+For scale, every call to \code{memcpy} and \code{memmove} inside
+applications, across Google's fleet, adds up to 4--5\% of its
+cycles~\cite{kanev15}.
 
-Much of this copying serves applications that never look at what they
-copy. A key-value store reads the key of a request, and then stores,
+Much of the copying at the boundary serves applications that never look
+at what they copy. A key-value store reads the key of a request, and then stores,
 replicates or returns the value as it is. On a cache miss, one block
 read supplies a value for many TCP replies. Such applications are
 \emph{data movers}: they act on metadata and only move the
