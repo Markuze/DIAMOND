@@ -22,17 +22,16 @@ writes blocks from them; the application keeps each buffer available
 until the operation completes. Across all these paths, the application
 and kernel must coordinate when the borrowed memory can be reused. \footnote{Alternatively, Linux can map kernel-held TCP receive pages into the application. This approach is less common and has two limitations. First, since the pages may be shared, Linux maps them read-only. Second, only full, suitably aligned payload pages qualify where other bytes are copied~\cite{tcpmmap}.}
 
-\sys follows the opposite principle: \emph{lend, don't borrow}. The
-kernel keeps the I/O buffers and lends the application access to a
-completed range of bytes, which we call an \emph{object}. An object's
-lifetime is independent of any process and of the operation that filled
-it. It lasts as long as something uses it, and the kernel reclaims its
-pages after the last use. Suppose two clients request the same value.
-Both replies send the same object. If the store evicts the key while one
-client stalls, the other reply completes, and TCP keeps the pages it
-needs to retransmit to the first. The store pins nothing, waits for no
-notification and returns no buffer. An object is lent in one of two
-modes.
+Our goal is to develop a generic, hardware-agnostic zero-copy mechanism
+that leaves I/O memory under kernel ownership, with a lifetime
+independent of any single process. Accordingly, we present \sys. Its
+\emph{lend, don't borrow} design reverses the direction of buffer
+lending: the kernel supplies and recycles the buffers, lending the
+application access to a completed range of bytes, which we call an
+\emph{object}.
+
+In the key-value store example described above, for every GET operation, the object already resides in the kernel memory. Now with a kernel-owned buffer we can send the same value to multiple clients concurrently without buffer copy or buffer duplication. 
+Importantly, since the kernel controls the buffer's lifetime, it reclaims the respective pages only after their last use.
 
 \paragraph{Named mode.} A data mover needs the value's name and not its
 bytes. In named mode the store holds a handle to the object. It keeps
