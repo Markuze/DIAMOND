@@ -10,9 +10,10 @@ dominates the cost of the I/O it serves. A single TCP stream can spend
 79\% of its cycles in the kernel routine that copies payload in from the
 application. Removing that one copy, on the send side alone, returned
 5--8\% of the cycles of Google's production services~\cite{msgzcnetdev}.
-For scale, every call to \code{memcpy} and \code{memmove} inside
-applications, across Google's fleet, adds up to 4--5\% of its
-cycles~\cite{kanev15}.
+That single copy at the boundary cost those services at least as much
+as all copying inside applications costs the fleet as a whole: every
+call to \code{memcpy} and \code{memmove} across Google's fleet adds up
+to 4--5\% of its cycles~\cite{kanev15}.
 
 Much of the copying at the boundary serves applications that never look
 at what they copy. A key-value store reads the key of a request, and then stores,
