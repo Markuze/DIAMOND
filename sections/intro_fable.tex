@@ -1,0 +1,100 @@
+% Alternative introduction. To use it, replace \input{sections/01-introduction} in main.tex
+% with \input{sections/intro_fable}. It carries the same label, so include only one of the two.
+\section{Introduction}
+\label{sec:intro}
+
+Moving bytes is a large part of what a data center computes. Across
+Google's fleet, calls to \code{memcpy} and \code{memmove} alone take
+4--5\% of all cycles, a count that leaves out every inlined
+copy~\cite{kanev15}. For a network service the share is far larger. A
+single TCP stream can spend 79\% of its cycles copying payload between
+the application and the kernel, and removing that copy from production
+services returned 5--8\% of their cycles~\cite{msgzcnetdev}.
+
+Much of this copying serves applications that never look at what they
+copy. A key-value store reads the key of a request, and then stores,
+replicates or returns the value as it is. On a cache miss, one block
+read supplies a value for many TCP replies. Such applications are
+\emph{data movers}: they act on metadata and only move the
+data~\cite{nicmem}. Still, with a conventional read and send, every byte
+of the value crosses into the store and back into the
+kernel~\cite{cai21,libra}.
+
+Linux can avoid each of these copies, and each time it does so by
+\emph{borrowing} the application's memory. A zero-copy send transmits
+from the application's pages, and the application leaves the bytes
+unchanged until the kernel notifies it that they are
+free~\cite{msgzcnetdev,msgzerocopy,sendzcdoc}. Zero-copy receive places
+payload in buffers that the application registered. It asks the network
+device to split headers from payload and to steer the application's
+flows to queues of their own, it asks the application for network
+administration privilege (\capnetadmin), and the application returns
+each buffer after use~\cite{zcrx,zcrxreg}. Direct I/O reads a block into
+an aligned buffer that the application supplies. In every case the
+buffer belongs to one process, and the kernel uses it for the length of
+one operation. The copy has survived because it is the simple way to
+pass ownership~\cite{zio}: after a copy, each side holds bytes whose
+lifetime it decides alone.
+
+\sys follows the opposite principle: \emph{lend, don't borrow}. The
+kernel keeps the I/O buffers and lends the application access to a
+completed range of bytes, which we call an \emph{object}. An object's
+lifetime is independent of any process and of the operation that filled
+it. It lasts as long as something uses it, and the kernel reclaims its
+pages after the last use. Suppose two clients request the same value.
+Both replies send the same object. If the store evicts the key while one
+client stalls, the other reply completes, and TCP keeps the pages it
+needs to retransmit to the first. The store pins nothing, waits for no
+notification and returns no buffer. An object is lent in one of two
+modes.
+
+\paragraph{Named mode.} A data mover needs the value's name and not its
+bytes. In named mode the store holds a handle to the object. It keeps
+the object for as long as the key lives, sends any range of it to any
+number of sockets, and reads only the fields it asks for. On-NIC memory
+gave data movers the same bargain for the hottest values, on the devices
+that expose such memory~\cite{nicmem}. Named mode gives it for every
+value, in kernel memory. The application sees no page, so the kernel
+checks a handle and a range and needs nothing else: no privilege, and no
+change to the driver.
+
+\paragraph{Mapped mode.} A store that verifies or updates a record in
+place needs the bytes. In mapped mode it maps a dedicated I/O area, and
+payload arrives there, writable. The area holds payload and nothing
+else. Object bounds, socket state and device request descriptors stay
+outside it, and the kernel parses its own copies of packet headers.
+Memory set apart in this way has been lent before, to a device the
+kernel does not trust~\cite{damn}; \sys lends it to a process. The area
+supplies a device's receive queues, so the mapper can reach payload
+queued for other services. Registering it therefore requires
+\capnetadmin, as Linux's zero-copy receive does~\cite{zcrxreg}. The
+lifetime still belongs to the kernel: a packet queued for another
+service stays readable after the mapping process exits.
+
+In both modes the kernel decides who may use a range of bytes after the
+stack has processed the packet. Nothing is asked of the network device,
+neither header splitting nor flow steering. The same objects carry TCP
+streams, UDP datagrams and blocks read from storage. IO-Lite shared
+immutable buffers across I/O paths, and PASTE let a key-value store keep
+a received buffer and send it again~\cite{iolite,paste}. Both chose who
+would share a buffer before the packet was stored.
+
+We implement \sys in Linux and expose objects through \iouring.
+\sys is as fast as the best existing path when the copy it removes is
+small, and faster as the payload grows, with fewer prerequisites.
+\textcolor{red}{[Numbers from Section~\ref{sec:eval}, when it is done.]}
+This paper makes four contributions:
+\begin{itemize}
+  \item \textbf{Lend, don't borrow.} A model in which the kernel owns
+    I/O buffers and lends access to them, so that a buffer's lifetime is
+    independent of any process.
+  \item \textbf{Named mode.} Zero-copy receive, retention and send for
+    an unprivileged application, by handle, with existing drivers.
+  \item \textbf{Mapped mode.} In-place access to payload in a dedicated
+    I/O area, with kernel state and parsed headers kept outside the
+    mapping, and no hardware header splitting or flow steering.
+  \item \textbf{Evidence.} An implementation for TCP, UDP and block I/O,
+    and an evaluation against copying and against Linux's zero-copy
+    paths, by message size and in a key-value store
+    (Section~\ref{sec:eval}).
+\end{itemize}
