@@ -3,42 +3,24 @@
 \section{Introduction}
 \label{sec:intro}
 
-With the socket interface, every byte that a service receives or sends
-is copied across the kernel boundary: from the kernel's buffers into the
-application, and from the application back into the kernel. This copy
-dominates the cost of the I/O it serves. A single TCP stream can spend
-79\% of its cycles in the kernel routine that copies payload in from the
-application. Removing that one copy, on the send side alone, returned
-5--8\% of the cycles of Google's production services~\cite{msgzcnetdev}.
-That single copy at the boundary cost those services at least as much
-as all copying inside applications costs the fleet as a whole: every
-call to \code{memcpy} and \code{memmove} across Google's fleet adds up
-to 4--5\% of its cycles~\cite{kanev15}.
+With the conventional socket interface, every byte that a service receives or sends is copied across the kernel boundary: from the kernel's buffers into the application, and from the application back into the kernel. 
+Often, this copy dominates the cost of the I/O it serves. For example, in Google's production services~\cite{msgzcnetdev}, a single TCP stream was shown to spend 79\% of its cycles in the kernel routine that copies the payload. Avoiding this single copy on the sender side improved application performance: a machine-learning workload finished 7.5\% sooner, and a content-delivery system served 5\% more queries at its peak.
 
-Much of the copying at the boundary serves applications that never look
-at what they copy. A key-value store reads the key of a request, and then stores,
-replicates or returns the value as it is. On a cache miss, one block
-read supplies a value for many TCP replies. Such applications are
-\emph{data movers}: they act on metadata and only move the
-data~\cite{nicmem}. Still, with a conventional read and send, every byte
-of the value crosses into the store and back into the
-kernel~\cite{cai21,libra}.
+That cost is especially hard to justify when an application does not need to
+access the payload. For example, consider a key-value store that reads a request's key but stores and returns the value unchanged. For every GET operation, conventional I/O still copies the same value back into the kernel per reply ~\cite{cai21,libra}. This makes the store a \emph{data mover}, acting on metadata while carrying the value between storage and clients~\cite{nicmem}.
 
-Linux can avoid each of these copies, and each time it does so by
-\emph{borrowing} the application's memory. A zero-copy send transmits
-from the application's pages, and the application leaves the bytes
-unchanged until the kernel notifies it that they are
-free~\cite{msgzcnetdev,msgzerocopy,sendzcdoc}. Zero-copy receive places
-payload in buffers that the application registered. It asks the network
-device to split headers from payload and to steer the application's
-flows to queues of their own, it asks the application for network
-administration privilege (\capnetadmin), and the application returns
-each buffer after use~\cite{zcrx,zcrxreg}. Direct I/O reads a block into
-an aligned buffer that the application supplies. In every case the
-buffer belongs to one process, and the kernel uses it for the length of
-one operation. The copy has survived because it is the simple way to
-pass ownership~\cite{zio}: after a copy, each side holds bytes whose
-lifetime it decides alone.
+A common way to avoid these copies is to \emph{borrow} memory from
+the application. For a zero-copy send, the kernel transmits from
+application pages, which the application keeps unchanged until the
+kernel reports that they can be reused
+~\cite{msgzcnetdev,msgzerocopy,sendzcdoc}. On receive, Linux's
+\emph{hardware-assisted} zero-copy path places payload in application buffers while the device keeps packet headers and unrelated traffic out of
+them. The application returns each buffer after using the received
+data~\cite{zcrx,zcrxreg}. The same borrowing pattern applies to block
+I/O. Direct I/O reads blocks into application-supplied buffers and
+writes blocks from them; the application keeps each buffer available
+until the operation completes. Across all these paths, the application
+and kernel must coordinate when the borrowed memory can be reused. \footnote{Alternatively, Linux can map kernel-held TCP receive pages into the application. This approach is less common and has two limitations. First, since the pages may be shared, Linux maps them read-only. Second, only full, suitably aligned payload pages qualify where other bytes are copied~\cite{tcpmmap}.}
 
 \sys follows the opposite principle: \emph{lend, don't borrow}. The
 kernel keeps the I/O buffers and lends the application access to a
