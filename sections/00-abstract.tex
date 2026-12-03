@@ -1,23 +1,10 @@
-Copying I/O data across the kernel boundary consumes CPU time and
-memory bandwidth. Sharing it requires the kernel to control who can
-access the bytes and when their pages can be reused. Some interfaces
-borrow application pages that must remain unchanged until I/O finishes.
-Others rely on network hardware to isolate received payload.
 
-We present \sys, a Linux architecture for reusing kernel-owned buffers.
-\sys reverses the direction of buffer lending.
-The kernel supplies and recycles buffers with a lifetime
-\emph{independent} of any single process. By design, a packet queued for one service stays readable after
-the mapping process exits.
-\emph{Named} mode lets an unprivileged application retain and send a
-byte range by handle without mapping its pages. \emph{Mapped} mode
-lets an application map a dedicated I/O area and edit payload
-in place. Kernel control state stays outside
-the mapping. Network mappers can change other services' queued payload,
-so registration requires network administration privilege.
-Neither mode needs hardware header splitting or flow steering.
+Moving I/O data across kernel boundaries consumes CPU cycles and memory bandwidth, even when the data is already in memory and could be reused in place. Eliminating these copies, however, requires preserving the kernel’s control over buffer lifetimes, protecting its internal state, and enforcing application access rights. Existing zero-copy interfaces address these requirements through mechanisms specific to I/O paths, imposing buffer-management obligations on applications or relying on specialized hardware. 
 
-Both modes apply to TCP streams, UDP datagrams, and
-block I/O.
-\textcolor{red}{[Update after Section 8 is done.]}
+Our goal is to develop a generic and hardware-agnostic zero-copy mechanism.
+Accordingly, we present \sys, a Linux subsystem that reverses the direction of buffer lending. The kernel supplies and recycles buffers in segmented and dedicated memory regions with a lifetime \emph{independent} of any single process. 
+\sys offers two modes of operation. \emph{Named} mode lets an unprivileged application retain and send a byte range by handle without mapping its pages. \emph{Mapped} mode lets a privileged application map a dedicated I/O area and edit payload in place. 
+
+We implement \sys in Linux and show how its named and mapped access modes apply to TCP streams, UDP datagrams, and block I/O. We evaluate \sys with different applications, including load balancers and key-value stores. For example, for large TCP replies at comparable throughput, \sys used up to 14\% less CPU time per byte than copying in HAProxy and 37\% less in the cache.
+
 
