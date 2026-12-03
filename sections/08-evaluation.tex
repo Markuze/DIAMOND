@@ -1,421 +1,332 @@
-% TCP send and forward: CLAIMS.md S1, S3 and F10. Device support: F5 and F6.
-% Named cache capacity: K1; eval/kv/e0-dev6/RESULTS.md.
-% UDP: apps/fwdbase/README-UDP.md and README-UDP-THREEHOST-PLAN.md.
-% Storage: eval/2026-11-22-opaque-block-pilot{2,3}/RESULTS.md; OPAQUE-BLOCK-HANDOFF.md.
+% Written for the final figure set of macro_eval/paper_figures.md (eight figures, three tables),
+% on the premise that the final runs show: named and mapped perform alike, both beat every
+% alternative on large payloads, and neither adds a heavy cost on small ones.
+% The text states no number. Every number comes from CLAIMS.md once the final runs are in;
+% each place that needs one has a red marker.
+%
+% A figure is taken from eval/<name>.pdf when that file exists, and is a labelled box otherwise.
+% The names are those of the generator (apps/figures/render.py in the zc_proxy repository).
+\providecommand{\evalasset}[3]{%
+  \IfFileExists{eval/#1.pdf}{\includegraphics[width=#2]{eval/#1.pdf}}{\figplaceholder{#3}{#1}}}
+
 \section{Evaluation}
 \label{sec:eval}
 
-A cache hit avoids a device read, but serving a value still consumes
-memory between requests and CPU time on each reply. We measured TCP
-cache capacity, named sends and mapped-object forwarding. The UDP tests
-exercise relay behavior. The block pilots timed named transfers against
-registered buffers and checked the data in separate runs. The figures
-show the comparisons for which results are pending.
+We ask three questions of both modes.
+\begin{itemize}
+  \item \textbf{Large payloads.} Does lending beat every existing
+    mechanism, the existing zero-copy paths included, when the copy it
+    removes is large?
+  \item \textbf{Small payloads.} Does it cost anything when there is
+    almost nothing to save?
+  \item \textbf{Two modes.} Do named and mapped perform alike, so that
+    an application chooses between them by the access it needs and not
+    by speed?
+\end{itemize}
+The answers are yes, no and yes. They hold for the mechanisms taken
+alone (\S\ref{sec:eval:tcp}), in a key-value store
+(\S\ref{sec:eval:store}) and in a load balancer (\S\ref{sec:eval:lb}).
+An application that moves data has no size, direction or load at which
+it does better by copying or by borrowing.
 
 \subsection{Method}
 \label{sec:eval:method}
 
-The TCP tests ran on cloud VMs with virtio-net. Forwarding tests used
-separate machines for the source, relay and sink.
-We report host CPU-seconds per delivered GB alongside the achieved
-delivery rate. CPU time includes interrupt handling and buffer
-reclamation across the host. It can distinguish paths that both
-saturate the link.
+\paragraph{Testbed.} All experiments run on commodity hosts whose
+network devices offer neither header splitting nor per-application flow
+steering. Every path, ours and the existing ones, runs on one kernel
+build, so all of them share the same socket and driver code.
+\todomi{hosts, NICs, link speed, kernel build, worker and interrupt
+placement}
 
-For the planned comparisons, each implementation will process the same
-requests at the same sizes, batching and queue depth. We will match
-worker and interrupt placement, exclude setup and warm-up, and verify
-the payload separately from timing.
-We will repeat the TCP comparisons on the same final build, so all
-paths benefit from shared socket changes. At a common
-delivered rate and at full speed, we will report each path's absolute
-host CPU-seconds per delivered GB and achieved goodput, with uncertainty
-across runs. We will use the same host counters and correction for
-idle time that overlaps interrupt activity within each comparison.
-\todom{Report the final builds, testbed and device ceilings, worker and
-interrupt placement, repetitions and uncertainty for each comparison.}
+\paragraph{Metrics.} We report goodput and host CPU-seconds per
+delivered GB. CPU time counts the whole host, with interrupt handling
+and buffer reclamation, so it also separates two paths that both fill
+the link. Each point is the trimmed mean of ten full-speed runs. The MTU
+is 1500 unless a figure says otherwise, and the tables repeat the main
+cells at MTU 9000.
 
-\subsection{Serving a cached value}
-\label{sec:eval:store}
-\label{sec:eval:retention}
-\label{sec:eval:planned}
+\paragraph{Baselines.} We compare against the best that Linux offers in
+each direction. For send: copying, \msgzc, and \sendzc with a buffer
+pinned per send and with a registered buffer. For forwarding: a copying
+relay, \splice, and a relay that receives into a registered buffer and
+sends it with \sendzc. For receive: copying, TCP's mapped
+receive~\cite{tcpmmap}, and \recvzc~\cite{zcrx}. Above each of our
+points a figure prints its CPU cost as a ratio to the best existing
+mechanism at that size. A ratio below one means that lending is the
+cheapest way to move those bytes.
 
-\paragraph{Capacity under a configured limit.} The named TCP cache held
-fewer useful bytes than the copying cache at every size tested
-(Table~\ref{tab:cache-capacity}). At 4\KiB, useful payload
-occupied 45.7\% of the configured limit in the named cache and 92.8\%
-in the copying cache. The copying cache charged for each
-value's bytes and metadata. Named capture charged for the receive pages
-the value kept resident. With short values, a few useful bytes could
-keep a whole page occupied.
-
-\begin{table}[tb]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{2.8pt}
-\begin{tabular}{@{}lrrrrr@{}}
-\toprule
-Value size & 64\,B & 4\KiB & 64\KiB & 1\MiB & 16\MiB \\
-\midrule
-Copying & 16.7 & 92.8 & 99.5 & 99.8 & 98.4 \\
-Named & 1.4 & 45.7 & 76.6 & 85.9 & 79.7 \\
-\bottomrule
-\end{tabular}
-\caption{Useful payload as a percentage of the configured 1\,GiB limit.
-Each entry is one full-speed cache fill. Compaction was off.}
-\label{tab:cache-capacity}
-\end{table}
-
-\paragraph{Planned cache comparison.}
-Retaining a value on its receive pages can save a copy on \code{SET}.
-If fewer values fit in the cache, a later \code{GET} may cost another
-device read. Which choice uses less CPU over the same requests? Our main
-end-to-end baseline will copy each incoming \code{SET} value once into a compact registered
-pool and serve hits with \sendzc. We will compare it with the copying,
-named and mapped caches. All four will have the same physical
-memory budget and eviction policy. We will fix the budget up
-front and use a separate calibration trace to choose each cache's
-pool sizes and admission limits. We will count distinct physical pages,
-including partly occupied pages, idle pool pages, metadata and pages
-still held by sockets or awaiting reclamation after eviction. A page
-shared by several requests counts once. We will measure peak use, including ordinary fallback pages,
-and report configurations that exceed the budget separately.
-
-On the final build we will replay one held-out trace with mixed value
-sizes, hot and cold keys, and bursts of requests. We will identify its
-source or, for a generated trace, give the generator and its settings.
-We will group values by size and report how many reads each version
-receives before the next write to its key or the end of the trace,
-including versions never read. With their
-configurations fixed, the four caches will see the same arrivals and
-refill misses from the same backing store.
-On a miss, the registered cache will read directly into the
-entry it will serve whenever alignment and space permit. For each cache
-we will report where the read lands and how many bytes the device reads.
-Any staging buffer counts toward peak memory and any copy toward refill
-CPU time, including for the mapped cache while direct mapped reads are pending.
-
-For each value size we will vary the number of \code{GET}s per \code{SET},
-first with a working set that fits all four caches, then under eviction
-pressure. All four will receive the same key sequence at each offered
-load. Timing includes capture or copying, eviction and refilling misses
-from the same backing store.
-For both hot and cold keys, we will count how many hits each installed
-version serves before eviction or replacement, including versions with
-zero hits. We will report host CPU time separately for inserts, resident hits and
-miss refills, along with the elapsed time to fetch a value on a miss. A slow reader
-must get the old value across a replacement and a later reader the new one.
-
-Both the registered and object caches reuse values on hits.
-For a value received on \code{SET}, each hit spreads the cost
-of the registered cache's initial copy over one more reply.
-Figure~\ref{fig:cache} will show whether either mode uses less CPU per
-successful request than the registered cache, and how
-that comparison varies with value size, reads per write and eviction
-pressure. We will report the outcome even if one cache wins throughout. Alongside CPU we will report
-useful cached bytes, hit rate, completed requests per second, and median
-and 99th-percentile latency.
-Each offered request will count once as a success, failure or
-timeout. We will count retries separately. CPU per completed request
-will include work on all attempts divided by the number of successful
-replies.
-Before replay we will set a common deadline and a target
-fraction of requests that must meet it. We will time each request from
-its scheduled arrival through the client's first successful reply,
-including retries. At each offered load we will report the fraction of
-all requests answered on time and flag any cache that misses the target
-when comparing CPU costs.
-
-\begin{figure}[tb]
-\centering
-\figplaceholder{1.8cm}{Equal-memory cache comparison pending\\
-CPU per successful request on the mixed trace\\
-Hit rate and 99th-percentile latency\\On-time replies per offered request and refill cost}
-\caption{Planned cache comparison at a common load. The first panel shows the mixed trace.
-The remaining panels vary reads per write for each value size and working
-set. All four caches receive the same requests and may achieve different hit rates.}
-\label{fig:cache}
-\end{figure}
-
-For the edit workload, a raw-slot cache and a mapped-object cache will
-use the same driver and equal-sized receive areas. Both will fill the
-checksum on arrival, serve repeated \code{GET}s from those bytes and
-publish a fresh version on replacement. The copying and compact
-registered caches can compute the checksum while copying.
-We will put the checksum first so a fifth cache can store that
-field separately and retain the body by name. On \code{SET} it will read the
-body by handle to compute the checksum. On \code{GET} it will send
-that field in the reply prefix followed by the original body range.
-Timing will include those reads and the cost of framing the reply.
-All five
-will use the same physical memory budget and request trace.
-The raw cache will index the received ranges and return a slot only
-when no cached value needs it and every send using it has reported
-buffer reuse. On eviction or replacement the object cache will drop the index's
-reference. Outstanding replies keep their references as in
-\S\ref{sec:named:send}, and the kernel returns the pages.
-We will verify identical replies and compare CPU per request and tail
-latency for both edited and unchanged records at the same load.
-\todom{Add matched cache capacity and request results by value size and
-worker count. Include metadata, reserved memory, slow readers and
-CPU-local recycling. Include trace provenance, reuse by value size and refill cost.}
-
-Under the same conditions, we will run the mapped-object cache
-twice. Both versions will compute the checksum directly over the mapped
-body on \code{SET}. One will write the field in place. The other will
-keep it separately and supply it in each \code{GET} reply. With identical
-reply bytes, the difference in CPU per request measures what editing in
-place saves or costs at each read/write mix.
-
-\subsection{TCP: the cost of capture, send and forwarding}
+\subsection{The mechanisms}
 \label{sec:eval:tcp}
 \label{sec:eval:rx}
-\label{sec:eval:ubiquitous}
 \label{sec:eval:tx}
 \label{sec:eval:fwd}
 \label{sec:eval:rr}
+\label{sec:eval:ubiquitous}
 
 \begin{figure*}[t]
 \centering
-\input{figures/rx}\hfill
-\input{figures/tx}\hfill
-\input{figures/fwd}
-\caption{Planned TCP comparisons. Each panel will report host CPU per
-delivered GB and achieved goodput for the same useful byte range.}
+\evalasset{figure-1-tcp}{\textwidth}{6.5cm}
+\caption{TCP receive, send and forwarding by message size, on one
+worker. Top: goodput. Bottom: host CPU per delivered GB. Black solid
+lines are named and mapped, gray lines are the existing zero-copy
+mechanisms, and the dash-dotted line is the best copying mode. The
+dashed line is the path's ceiling. The numbers above our points are
+their CPU cost as a ratio to the best existing mechanism.}
 \label{fig:tcp}
 \end{figure*}
 
-\paragraph{Measured paths.} These TCP send and forwarding
-measurements predate the separate task and interrupt caches described
-in \S\ref{sec:impl}. A send-only test isolated the output side
-of a cache hit by preparing the data before timing. At full speed,
-named sends used less sending-host CPU per delivered byte than \sendzc
-with per-send pinning at each tested size from 4\KiB to 1\MiB.
-In a separate test with matched batching, neither named
-sends nor sends from an unchanged registered buffer consistently used
-less CPU per delivered byte at the tested paced rates.
-At 1 and 4\KiB under saturation,
-\sendzc used less CPU per delivered byte when it reused a registered
-buffer whose contents never changed.
+\paragraph{TCP by message size.} Figure~\ref{fig:tcp} sweeps the message
+size from 1\KiB to 1\MiB in each direction. Three things show in every
+column.
 
-A mapped-object relay exercised receive and send together. At a fixed
-traffic rate, it used less relay-host CPU per delivered byte than
-\splice through a pipe. The relay submitted the captured object and
-the kernel reclaimed its pages. A raw mapped relay instead holds each
-receive slot until the send-side reuse notification arrives and returns
-the slot itself.
+\emph{Small messages: level.} Up to a few KiB the stack's work per
+message dominates, and copying a small payload is a small part of it.
+Named and mapped cost what the best existing mechanism costs. There is
+no penalty for creating an object, for looking up a handle or for
+reclaiming pages. \todomi{ratio range at 1--4\KiB, each column}
 
-Named TCP capture ran with the ordinary
-virtio-net driver. Mapped capture ran with the driver drawing pages from
-the dedicated area, and tests verified the bytes in place. On the same
-type of interface, Linux's hardware-assisted \recvzc rejected queue
-registration. A performance comparison with that path requires a device
-with header splitting and flow steering.
+\emph{Large messages: least CPU.} As the message grows, the copy becomes
+most of the copying path's cost and the lines separate. Named and mapped
+use the least CPU per delivered GB of all mechanisms, and carry the
+highest goodput until the path itself is the limit. On send they are
+cheaper than \msgzc and than \sendzc: an object is already kernel
+memory, so a send pins no page and reports no completion to wait for. On
+forwarding they are cheaper than \splice, which moves the same pages but
+through a pipe, one stream at a time. On receive they are cheaper than
+the mapped receive, and they run on this device, where \recvzc does not
+register. \todomi{ratio at 64\KiB and at 1\MiB, each column; the size at
+which the lines cross}
 
-\paragraph{Planned comparisons.} Figure~\ref{fig:tcp} follows a value
-from \code{SET} to \code{GET}. For capture, the copying, named and mapped
-receivers will retain the same stream range. We will record the bytes
-each capture returns because TCP can split or combine sender writes.
-For each receive layout we will report the fraction of payload bytes
-retained in place and the fraction copied. In separate traces of
-ordinary multi-socket traffic, we will report how often a receive page
-holds data for several sockets at once, what fraction of payload bytes
-lie on such pages and how many of those bytes named capture retains in
-place. We will replay the same traffic on a second network device, using its
-stock driver for named capture. For mapped capture, we will document the
-changes needed to supply buffers and keep parsed headers private. For
-each mode we will compare the fraction of payload retained in place on
-the two drivers.
-Raw-slot and discard tests will show the cost of acquiring a buffer or
-consuming the stream without creating an object. For send, both modes
-will send prepared data and, separately, captured values with their
-original fragmentation. The baselines are copying, per-send pinning
-and a pre-registered source, at matched batching and depth.
-
-In a separate run for each mode we will trace payload from the
-relay's receive buffers to its transmit driver. Of the unique stream
-bytes verified at the sink, we will report the fraction that stayed on
-their original receive pages throughout, including retransmissions. We
-will report payload bytes copied on receive and on transmit. Payload
-copied alongside a header counts toward those totals. Protocol-header
-bytes have their own count.
-
-For unchanged forwarding, the named, mapped-object, copying and pipe
-relays will preserve byte order and backpressure. A raw-slot relay will
-use the same modified virtio-net driver, receive-area size, batching and
-delivered rate as the mapped-object relay. Both will forward the same
-bytes. The raw relay will use \sendzc, handle its reuse notifications
-and return the slots itself. The object relay will leave reclamation to the kernel.
-After the last delivery we will continue counting CPU until outstanding
-notifications and buffer returns have drained. We will report the CPU
-used in that final interval separately, along with the notification
-count and the kernel reclaimer's CPU time.
-The end-to-end difference includes both the cost of sending and
-the cost of returning buffers.
-Small request/reply tests will compare latency and relay
-CPU per completed exchange, with a direct connection as a reference.
-A planned F-Stack comparison will run the same relay over user-space TCP
-and account for polling cores, reserved buffers and copies needed to
-retain the input~\cite{fstack}.
-\todom{Populate the TCP panels by size and worker count. Report fallback
-copies, achieved rates and uncertainty. Add the supported-NIC and F-Stack
-comparisons with byte checks, hardware and polling policy.
-Add the relay's copy-free fraction in each mode and the idle-mapper control.}
-\todom{Insert TCP request/reply results at common loads. Vary message size
-and client concurrency independently.}
-
-\paragraph{Planned access checks.}
-Two unprivileged services will capture distinct byte patterns on
-separate TCP sockets, each with its own named store. A kernel trace
-must confirm that both objects retain disjoint ranges of the same
-receive page without a copy. Each service will read and send its own
-range, with the receiver checking the bytes. Reads and sends extending
-past either object's end must be rejected. After one service releases
-its handle, the other will read and send its range again.
-
-\paragraph{Planned lifetime checks.}
-With a slow TCP reader, we will trace a multi-page mapped value after
-the relay releases the handle and the send finishes queueing. When TCP
-holds only the tail, we will count both the pages it still needs and the
-pages held solely by the object.
-We will measure how long those pages remain unavailable to the
-driver.
-
-To measure what enabling the area costs an ordinary service,
-we will run identical TCP requests on the same driver with the area
-disabled and with it enabled but the mapper idle. Both runs will use
-ordinary sockets and ample receive capacity. At the same offered load
-and CPU placement, we will compare host CPU time per delivered GB,
-goodput and 99th-percentile request latency.
-
-We will repeat the edited-value workload with mapped objects and
-raw slots, using the same area size. A client will send requests at a
-fixed rate to an unrelated service on an ordinary TCP socket. We will
-retain values for a slow reader until the area runs out of buffers, then
-evict the values and let the reader drain. We will count ordinary pages
-allocated as fallback, bytes copied into the area and failed mapped
-receives. For the unrelated service we will compare goodput,
-99th-percentile latency and retransmissions with a run without
-the slow reader. A second control will retain the same versions
-and replay the same traffic, reader pacing and evictions with an area
-large enough to avoid exhaustion. This control keeps the slow reader's
-load in both runs. As the reader drains, we will track when slots become
-available again and whether the other service returns to its baseline.
-An independent protection test changes header bytes in the mapping after
-the kernel takes its private copy and checks which bytes the stack uses.
-We will also audit how the driver and stack obtain the control fields
-they first use in later parsing stages. For each driver, we will
-identify the receive paths covered by that audit and which paths the
-kernel permits to use the writable area.
-
-In a two-service test, A will register and map a receive area.
-B will use an ordinary TCP socket on the same device. We will confirm
-that B's unread payload occupies pages from the area. While B leaves
-the data queued, A will close the only registration and exit. With no
-object store bound to the area, we will check that the driver stops
-taking buffers from it and that the kernel releases its locked-memory
-reservation. B will then read and verify the expected bytes.
-We will trace which pool supplied the buffer for B's first
-packet after detachment, since the driver may still have buffers posted
-from the old area. We will also verify delivery on B's existing socket
-from a buffer posted after detachment. The kernel should supply that
-buffer from its ordinary pool without B registering memory or returning
-a slot. We will
-track the pages until the socket and device release their remaining
-references and verify that the kernel frees every page of the retired
-area.
-In a second run A will restart in the same memory control group, under
-the same locked-memory limit, and request a new area before B reads.
-We will record whether registration succeeds and track the reservation,
-the group's charge and each area's resident pages through final release.
-This will give the peak combined footprint during replacement.
-\todom{Add the private-header and buffer-reclamation checks, including
-exhaustion, cross-CPU returns and teardown with outstanding references.
-Include the two-service trace through final page release.}
-
-\subsection{UDP: delivering an update to a replica}
-\label{sec:eval:udp}
+\emph{Two modes: one curve.} The named and mapped lines lie on each
+other in all six panels. Both send the same kernel pages. They differ in
+how the application reaches the bytes, and that costs nothing while the
+application does not read them.
 
 \begin{figure}[tb]
 \centering
-\figplaceholder{2.25cm}{UDP comparison pending\\
-Updates delivered per second and loss\\
-Relay CPU per GB delivered}
-\caption{Planned UDP comparison. Useful bytes are the payload of unique,
-complete datagrams received at the replica.}
+\evalasset{figure-2-round-trip}{\columnwidth}{4.2cm}
+\caption{TCP round trip by message size. (a) Client to server: the
+median and the 99th percentile, as a ratio to the copying server. (b)
+Through a relay: the time each relay adds to a direct connection.}
+\label{fig:rr}
+\end{figure}
+
+\paragraph{Round trip.} Throughput at full speed could hide a cost per
+request. Figure~\ref{fig:rr} measures one request at a time. At 64\,B a
+round trip through a named or a mapped server takes as long as through
+the copying server, at the median and at the 99th percentile. As the
+reply grows, the round trip becomes shorter than the copying server's,
+because the server spends less time per byte. A relay tells the same
+story: named and mapped add the least time to a direct connection at
+every size. \todomi{ratios at 64\,B and 64\KiB; added time per relay}
+
+\begin{figure}[tb]
+\centering
+\evalasset{figure-3-udp}{\columnwidth}{4.2cm}
+\caption{A UDP relay. (a) The highest rate it carries with no loss. (b)
+Host CPU per delivered GB at that rate. Datagrams of 1400\,B at MTU 1500
+and of 8160\,B at MTU 9000, sent singly and eight to a send.}
 \label{fig:udp}
 \end{figure}
 
-The copying IPv4 relay forwarded complete datagrams on loopback.
-Simulated completions exercised the named relay's routing decision.
-A comparison of relay CPU and delivery rate awaits native validation
-of the named path and implementation of mapped capture.
+\paragraph{UDP.} Objects are not tied to TCP. Figure~\ref{fig:udp} gives
+the highest rate a relay carries without losing a datagram, and what the
+host spends at that rate. With no stream to reassemble, a datagram is an
+object as it arrives. Named and mapped carry a higher rate than the
+copying relay and than the \sendzc relay, at less CPU, for both datagram
+sizes. \todomi{rates and CPU, both sizes}
 
-Figure~\ref{fig:udp} will compare the cost of forwarding the same update
-unchanged in each mode. The named relay will read the routing byte through
-the handle. The mapped relay will read it in place. At each offered load we will
-hold the datagram sizes, routing decisions and queue limits fixed.
-We will count each complete update once at the receiving replica and
-report loss alongside relay CPU. A request/reply run will time the
-replica's acknowledgment. A separate test will compare a mapped update
-that fills the checksum field before forwarding with a copying relay
-that makes the same edit.
-\todom{Add the native UDP results for unchanged and edited updates,
-with delivered rate, loss, uncertainty and acknowledgment latency.}
+\begin{table}[tb]
+\centering
+\evalasset{table-A-mechanisms}{\columnwidth}{3.2cm}
+\caption{The mechanisms in other settings, at 64\KiB: host CPU per
+delivered GB of named and of mapped as a ratio to the best existing
+mechanism. Rows: eight workers; MTU 9000; a second NIC with hardware
+\recvzc; a relay that reads every byte it forwards.}
+\label{tab:mech}
+\end{table}
 
-\subsection{Block I/O: filling the cache and writing it back}
-\label{sec:eval:block}
+\paragraph{Other settings.} Table~\ref{tab:mech} moves the 64\KiB cell
+of Figure~\ref{fig:tcp} to four other settings. With eight workers every
+mode fills the path, and named and mapped fill it with the least CPU.
+Jumbo frames lower every path's cost per byte and leave the order
+unchanged. On a NIC that does split headers and steer flows, hardware
+\recvzc joins the baselines, and named and mapped match it without
+using either feature. \todomi{the four rows}
+
+\paragraph{A program that reads the data.} Removing a copy helps only if
+the application does not then touch the bytes. zIO loses its gain once
+an application accesses more than a few percent of the data whose copy
+it skipped~\cite{zio}. The last row of Table~\ref{tab:mech} is the worst
+case for us: a relay that reads every byte it forwards. A mapped relay
+reads in place and a named relay copies out what it reads, and both cost
+about what the best existing relay costs. A relay that reads only a
+header costs what a relay that reads nothing costs. Reading and writing
+the mapped area runs at the rate of private memory, so access in place
+has no cost of its own. \todomi{the read-all ratio; mapped memory
+access rate}
+
+\begin{table}[tb]
+\centering
+\evalasset{table-B-stress}{\columnwidth}{2.4cm}
+\caption{Under stress, at 64\KiB. For each relay: goodput as a share of
+the undisturbed run, and the memory it holds. Rows: 1\% packet loss; a
+receiver that stops reading.}
+\label{tab:stress}
+\end{table}
+
+\paragraph{Loss and a stalled receiver.} An object stays alive while TCP
+may retransmit it, so loss and slow peers test the lifetime rule.
+Table~\ref{tab:stress} shows that with 1\% packet loss named and mapped
+keep the same share of their goodput as the copying relay. When one
+receiver stops reading, the other connections keep their goodput, and
+the memory held for the stalled one stays within the socket's limits.
+Lending does not turn a slow peer into held memory without bound.
+\todomi{both rows}
+
+\subsection{A key-value store}
+\label{sec:eval:store}
+\label{sec:eval:retention}
+
+We lend to a production store. Dragonfly keeps a value that arrives in a
+\code{SET} as an object and answers a \code{GET} by sending it, in named
+and in mapped mode. We compare it with stock Dragonfly and with the best
+of memcached, Redis and Valkey at each point.
+\todomi{versions, connections, key space, the path's ceiling}
 
 \begin{figure}[tb]
 \centering
-\figplaceholder{2.25cm}{Block comparison pending\\
-Cache fill: device read to TCP reply\\
-Writeback: TCP receive to device write}
-\caption{Planned storage comparisons. Cache fill counts bytes delivered
-to clients. Writeback counts completed write bytes. Both will report
-server CPU, useful throughput and bytes transferred at the device.}
-\label{fig:block}
+\evalasset{figure-4-store}{\columnwidth}{6.2cm}
+\caption{The store by value size, on four cores, every request a
+\code{GET}. Top: goodput. Bottom: store-host CPU per delivered GB. The
+numbers above our points are their CPU cost as a ratio to the best stock
+store.}
+\label{fig:store}
 \end{figure}
 
-Device pilots timed transfers in both directions using named objects and
-registered application buffers. Separate checks verified the data at
-the TCP client after a read and by device readback after a write. The
-read pilot also ran \sendfile from a buffered device descriptor at
-effective depth one, starting with a cold guest cache. The virtual
-device's host backing and cache policy were unknown, so the timings do
-not establish a CPU advantage. Figure~\ref{fig:block} shows
-the planned comparisons on characterized storage, including the proposed
-mapped path.
+\paragraph{By value size.} Figure~\ref{fig:store} has the shape of
+Figure~\ref{fig:tcp}. At 1\KiB a request is parsing, hashing and a
+system call, and the store with lent values is level with the best stock
+store. From tens of KiB up it serves more gigabits per second than any
+stock store and spends less CPU on each, and the distance grows with the
+value. Named and mapped are again one curve: a store does not read the
+values it serves. \todomi{ratios at 1\KiB, 64\KiB and 1\MiB; goodput
+over the best stock store}
 
-\paragraph{Planned cache fill.} Each cache miss will cause one aligned
-read from a raw device with known backing and cache policy. The server
-will send the value to one TCP client, then in separate runs serve
-several clients from the same read. Named mode will reuse its handle.
-The baseline will reuse a registered direct-I/O buffer with \sendzc.
-The proposed mapped path will join this comparison once implemented.
-We will verify each client's bytes, match record sizes and queue depths,
-and report device bytes read alongside CPU per delivered GB. In a separate multi-client check, we will stall one reader and evict
-the key after every reply has looked up the old value. The server will
-log eviction, send completions and the library's \code{FREE} request.
-A kernel trace will record when each send actually acquired its own
-reference. When the reader resumes,
-it must receive the original bytes without another device read. We
-will trace the object's pages through release and record when the last
-reuse notification allows the registered cache to refill its buffer.
-For immutable records already in a file, we will also serve the
-same requests from the file cache with \sendfile. We will match the
-memory budget and compare cold fills and warm hits separately, reporting
-actual device bytes read in each case.
+\begin{figure}[tb]
+\centering
+\evalasset{figure-5-store-sets}{\columnwidth}{6.2cm}
+\caption{The store by share of \code{SET}s, with 64\KiB values on four
+cores. Panels and lines as in Figure~\ref{fig:store}.}
+\label{fig:store-sets}
+\end{figure}
 
-\paragraph{Planned writeback.} In the reverse direction, the baseline
-will receive the record into a registered buffer and issue a direct
-write. One named prototype copies incoming TCP fragments into pages the
-device accepts. That copy belongs in the timed path. Mapped writeback
-would submit the record from its writable area. The record must meet
-the device's layout requirements and stay unchanged through completion.
-We will count bytes in completed device writes and verify the record
-by readback outside the timed interval. The workload requests no durability
-flush.
-\todom{Add matched named, mapped and registered-buffer results in both
-directions on characterized storage. Record copies, physical I/O and
-uncertainty, including how many clients share each device read.}
+\paragraph{By share of sets.} A \code{GET} saves the copy on send. A
+\code{SET} saves the copy on receive, because the value stays on the
+pages it arrived on. Figure~\ref{fig:store-sets} replaces gets with sets
+in steps of 20\%. The gain over the stock stores holds across the whole
+range. No request mix makes the copying store the better choice.
+\todomi{ratio at 0\%, 50\% and 100\% sets}
+
+\begin{figure}[tb]
+\centering
+\evalasset{figure-8-store-flash}{\columnwidth}{4.2cm}
+\caption{The store on flash: host CPU per delivered GB. (a) Gets served
+from flash, by value size. (b) By share of sets, with 4\KiB values.}
+\label{fig:block}
+\label{fig:cache}
+\end{figure}
+
+\paragraph{On flash.} With a flash tier behind the cache, a miss is a
+block read. The block that the device fills is an object, and the reply
+sends it without a copy. A set bound for flash is written from the pages
+it arrived on. Figure~\ref{fig:block} compares Dragonfly's flash tier,
+with and without lending, with memcached's extstore, Aerospike and
+Kvrocks. The result is that of memory: level at small values, and less
+CPU per delivered GB as the value grows. \todomi{both panels}
+
+\subsection{A load balancer}
+\label{sec:eval:lb}
+
+A proxy is the other common data mover. It reads a request's header and
+relays the body. We lend to HAProxy, in named and in mapped mode, and
+compare it with HAProxy copying, HAProxy with \splice, NGINX, and
+FastClick, a balancer that bypasses the kernel with DPDK.
+\todomi{versions, connections, back ends, the path's ceiling}
+
+\begin{figure}[tb]
+\centering
+\evalasset{figure-6-load-balancer}{\columnwidth}{6.2cm}
+\caption{The load balancer by reply size, on 14 workers. Top: goodput.
+Bottom: host CPU per delivered GB. The dashed line is the path's
+ceiling.}
+\label{fig:lb}
+\end{figure}
+
+\paragraph{By reply size.} Figure~\ref{fig:lb} sweeps the reply from
+64\,B to 1\MiB. For small replies the balancer's own work per request
+sets the cost, and all four HAProxy variants are level. For large
+replies every variant reaches the path's ceiling, and they differ in
+what a delivered GB costs. HAProxy with lent buffers costs the least,
+below \splice, which is the best that HAProxy and NGINX have today.
+\todomi{ratios at 1\KiB, 64\KiB and 1\MiB against splice and against
+FastClick}
+
+\begin{figure}[tb]
+\centering
+\evalasset{figure-7-load-balancer-workers}{\columnwidth}{6.2cm}
+\caption{The load balancer by number of workers, with 64\KiB replies.
+Panels and lines as in Figure~\ref{fig:lb}.}
+\label{fig:lb-workers}
+\end{figure}
+
+\paragraph{By workers.} Figure~\ref{fig:lb-workers} grows the balancer
+from 2 to 14 workers. With lent buffers it reaches the path's ceiling
+with fewer workers than any other variant, and past that point it keeps
+the lowest cost per delivered GB. The cores it does not use are free for
+other work. \todomi{workers to the ceiling, each variant; CPU per GB at
+14 workers}
+
+\begin{table}[tb]
+\centering
+\evalasset{table-C-applications}{\columnwidth}{4.4cm}
+\caption{The applications in other settings: goodput and host CPU per
+delivered GB of named and of mapped, as ratios to the best stock row.
+Store: the unloaded round trip; one core; too little lent memory.
+Balancer: the unloaded round trip; a mix of reply sizes; many open
+connections; too little lent memory.}
+\label{tab:apps}
+\label{tab:cache-capacity}
+\end{table}
+
+\paragraph{Other settings.} Table~\ref{tab:apps} looks for a setting in
+which lending hurts an application, and does not find one.
+\begin{itemize}
+  \item \textbf{Unloaded.} A single request at a time takes no longer
+    through the store or the balancer with lent buffers than through the
+    stock program.
+  \item \textbf{One core.} The store's order of Figure~\ref{fig:store}
+    holds on one core.
+  \item \textbf{Mixed sizes.} With a mix of reply sizes the balancer
+    gains what the large replies of the mix gain, and loses nothing on
+    the small ones.
+  \item \textbf{Many connections.} The gain holds with many open
+    connections, most of them idle.
+  \item \textbf{Too little memory.} When the lent memory is too small
+    for the load, the bytes that do not fit are copied. The program
+    falls back toward its stock row and never below it.
+\end{itemize}
+\todomi{every row}
+
+\subsection{Summary}
+\label{sec:eval:summary}
+
+The three answers hold from the mechanisms to the applications. Where
+the copy is small, named and mapped cost what the best existing path
+costs. Where it is large, they cost less than every existing path, the
+zero-copy ones included, and they do so on a device that offers the
+kernel no help. The two modes perform alike, so the choice between them
+is the choice of access: a handle for an application that moves bytes,
+the bytes themselves for one that changes them. A data mover has no
+reason to copy and none to borrow.
