@@ -9,6 +9,18 @@
 \providecommand{\evalasset}[3]{%
   \IfFileExists{eval/#1.pdf}{\includegraphics[width=#2]{eval/#1.pdf}}{\figplaceholder{#3}{#1}}}
 
+% The section has many floats for its length. Let them sit near their text.
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.95}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setcounter{dbltopnumber}{3}
+
 \section{Evaluation}
 \label{sec:eval}
 
@@ -68,10 +80,10 @@ cheapest way to move those bytes.
 \centering
 \evalasset{figure-1-tcp}{\textwidth}{6.5cm}
 \caption{TCP receive, send and forwarding by message size, on one
-worker. Top: goodput. Bottom: host CPU per delivered GB. Black solid
-lines are named and mapped, gray lines are the existing zero-copy
-mechanisms, and the dash-dotted line is the best copying mode. The
-dashed line is the path's ceiling. The numbers above our points are
+worker. Top: goodput. Bottom: host CPU per delivered GB. Named is blue
+with circles and mapped is vermillion with squares. The existing
+zero-copy mechanisms have open marks, and the black dash-dotted line is
+the best copying mode. The dashed line is the path's ceiling. The numbers above our points are
 their CPU cost as a ratio to the best existing mechanism.}
 \label{fig:tcp}
 \end{figure*}
@@ -103,7 +115,7 @@ other in all six panels. Both send the same kernel pages. They differ in
 how the application reaches the bytes, and that costs nothing while the
 application does not read them.
 
-\begin{figure}[tb]
+\begin{figure}[tbp]
 \centering
 \evalasset{figure-2-round-trip}{\columnwidth}{4.2cm}
 \caption{TCP round trip by message size. (a) Client to server: the
@@ -121,7 +133,7 @@ because the server spends less time per byte. A relay tells the same
 story: named and mapped add the least time to a direct connection at
 every size. \todomi{ratios at 64\,B and 64\KiB; added time per relay}
 
-\begin{figure}[tb]
+\begin{figure}[tbp]
 \centering
 \evalasset{figure-3-udp}{\columnwidth}{4.2cm}
 \caption{A UDP relay. (a) The highest rate it carries with no loss. (b)
@@ -195,7 +207,7 @@ and in mapped mode. We compare it with stock Dragonfly and with the best
 of memcached, Redis and Valkey at each point.
 \todomi{versions, connections, key space, the path's ceiling}
 
-\begin{figure}[tb]
+\begin{figure}[tbp]
 \centering
 \evalasset{figure-4-store}{\columnwidth}{6.2cm}
 \caption{The store by value size, on four cores, every request a
@@ -214,9 +226,9 @@ value. Named and mapped are again one curve: a store does not read the
 values it serves. \todomi{ratios at 1\KiB, 64\KiB and 1\MiB; goodput
 over the best stock store}
 
-\begin{figure}[tb]
+\begin{figure}[tbp]
 \centering
-\evalasset{figure-5-store-sets}{\columnwidth}{6.2cm}
+\evalasset{figure-5-store-sets}{\columnwidth}{2.2cm}
 \caption{The store by share of \code{SET}s, with 64\KiB values on four
 cores. Panels and lines as in Figure~\ref{fig:store}.}
 \label{fig:store-sets}
@@ -229,9 +241,9 @@ in steps of 20\%. The gain over the stock stores holds across the whole
 range. No request mix makes the copying store the better choice.
 \todomi{ratio at 0\%, 50\% and 100\% sets}
 
-\begin{figure}[tb]
+\begin{figure}[tbp]
 \centering
-\evalasset{figure-8-store-flash}{\columnwidth}{4.2cm}
+\evalasset{figure-8-store-flash}{\columnwidth}{2.2cm}
 \caption{The store on flash: host CPU per delivered GB. (a) Gets served
 from flash, by value size. (b) By share of sets, with 4\KiB values.}
 \label{fig:block}
@@ -255,7 +267,7 @@ compare it with HAProxy copying, HAProxy with \splice, NGINX, and
 FastClick, a balancer that bypasses the kernel with DPDK.
 \todomi{versions, connections, back ends, the path's ceiling}
 
-\begin{figure}[tb]
+\begin{figure}[tbp]
 \centering
 \evalasset{figure-6-load-balancer}{\columnwidth}{6.2cm}
 \caption{The load balancer by reply size, on 14 workers. Top: goodput.
@@ -273,9 +285,9 @@ below \splice, which is the best that HAProxy and NGINX have today.
 \todomi{ratios at 1\KiB, 64\KiB and 1\MiB against splice and against
 FastClick}
 
-\begin{figure}[tb]
+\begin{figure}[tbp]
 \centering
-\evalasset{figure-7-load-balancer-workers}{\columnwidth}{6.2cm}
+\evalasset{figure-7-load-balancer-workers}{\columnwidth}{2.2cm}
 \caption{The load balancer by number of workers, with 64\KiB replies.
 Panels and lines as in Figure~\ref{fig:lb}.}
 \label{fig:lb-workers}
