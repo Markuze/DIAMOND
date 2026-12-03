@@ -2,14 +2,23 @@
 % Receive/forwarding use categorical axes; send uses the buffer/range-size style below.
 % \input once, before the first figure. No unmeasured core-count panels are shown.
 %
-% One visual language in all three, so a reader learns it once:
-%   black, solid        memory the kernel lends: the named mode (circles) and the mapped mode (squares)
-%   gray                the existing zero-copy mechanisms: application memory lent to the kernel
-%                       (dashed: pinned per operation; solid: registered), and payload the kernel
-%                       keeps for files or pipes (dotted: sendfile, splice)
-%   black, dash-dotted  copying
-% Identity is never carried by the gray level alone: every series has its own mark and dash.
+% One visual language in all figures, so a reader learns it once. The figures are in colour,
+% and stay legible in a black-and-white printout: every series has its own mark and its own
+% dash, and the colours differ in lightness. Colour is never the only carrier of identity.
+%   blue, solid         named mode (filled circles)
+%   vermillion, solid   mapped mode (filled squares)
+%   black, dash-dotted  copying, and the stock programs
+%   sky blue, green, purple   the existing zero-copy mechanisms: application memory lent to the
+%                       kernel (dashed: pinned per operation; solid: registered)
+%   orange, dotted      payload the kernel keeps for files or pipes (sendfile, splice)
+% The palette is Okabe and Ito's, chosen to survive the common colour-vision deficiencies.
 % Marks are drawn solid whatever the line's dash, or a dashed line breaks its own marks.
+\definecolor{cnamed}{RGB}{0,114,178}
+\definecolor{cmapped}{RGB}{213,94,0}
+\definecolor{cmsgzc}{RGB}{86,180,233}
+\definecolor{czcpin}{RGB}{0,158,115}
+\definecolor{czcreg}{RGB}{204,121,167}
+\definecolor{cfixed}{RGB}{230,159,0}
 \pgfplotsset{
   bysize/.style={
     width=0.49\textwidth, height=3.9cm,
@@ -33,19 +42,19 @@
   % Copying.
   mcopy/.style={black, densely dashdotted, mark=triangle*, mark options={solid}},
   % Application memory lent to the kernel.
-  mmsgzc/.style={black!55, dashed, mark=square, mark options={solid}},
-  mzcpin/.style={black!55, dashed, mark=o, mark options={solid}},
-  mzcreg/.style={black!55, solid, mark=diamond},
-  mzcvec/.style={black!55, solid, line width=1.1pt, mark=diamond*},
+  mmsgzc/.style={cmsgzc, dashed, mark=square, mark options={solid}},
+  mzcpin/.style={czcpin, dashed, mark=o, mark options={solid}},
+  mzcreg/.style={czcreg, solid, mark=diamond},
+  mzcvec/.style={czcreg, solid, line width=1.1pt, mark=diamond*},
   % Payload the kernel keeps, with a fixed fate.
-  mfixed/.style={black!55, densely dotted, mark=x, mark size=2.4pt, mark options={solid, line width=0.8pt}},
+  mfixed/.style={cfixed, densely dotted, mark=x, mark size=2.4pt, mark options={solid, line width=0.8pt}},
   % Memory the kernel lends.
-  mnamed/.style={black, solid, mark=*},
-  mnamedvec/.style={black, solid, line width=1.1pt, mark=pentagon*},
-  mdiscard/.style={black, solid, mark=o},
-  mbound/.style={black, solid, mark=diamond*, mark size=2.1pt},
-  mmapped/.style={black, solid, mark=square*},
-  mmappedzc/.style={black, dashed, mark=square, mark options={solid}},
+  mnamed/.style={cnamed, solid, mark=*},
+  mnamedvec/.style={cnamed, solid, line width=1.1pt, mark=pentagon*},
+  mdiscard/.style={cnamed, solid, mark=o},
+  mbound/.style={cnamed, solid, mark=diamond*, mark size=2.1pt},
+  mmapped/.style={cmapped, solid, mark=square*},
+  mmappedzc/.style={cmapped, dashed, mark=square, mark options={solid}},
 }
 % The panel that waits for its campaign: the axes of its neighbour, no data, and what is missing.
 % #1: the note. Used inside a groupplot, after \nextgroupplot.

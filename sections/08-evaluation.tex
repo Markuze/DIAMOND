@@ -137,15 +137,15 @@ object as it arrives. Named and mapped carry a higher rate than the
 copying relay and than the \sendzc relay, at less CPU, for both datagram
 sizes. \todomi{rates and CPU, both sizes}
 
-\begin{table}[tb]
+\begin{table*}[t]
 \centering
-\evalasset{table-A-mechanisms}{\columnwidth}{3.2cm}
+\evalasset{table-A-mechanisms}{\textwidth}{3.2cm}
 \caption{The mechanisms in other settings, at 64\KiB: host CPU per
 delivered GB of named and of mapped as a ratio to the best existing
 mechanism. Rows: eight workers; MTU 9000; a second NIC with hardware
 \recvzc; a relay that reads every byte it forwards.}
 \label{tab:mech}
-\end{table}
+\end{table*}
 
 \paragraph{Other settings.} Table~\ref{tab:mech} moves the 64\KiB cell
 of Figure~\ref{fig:tcp} to four other settings. With eight workers every
@@ -167,14 +167,14 @@ the mapped area runs at the rate of private memory, so access in place
 has no cost of its own. \todomi{the read-all ratio; mapped memory
 access rate}
 
-\begin{table}[tb]
+\begin{table*}[t]
 \centering
-\evalasset{table-B-stress}{\columnwidth}{2.4cm}
+\evalasset{table-B-stress}{\textwidth}{2.4cm}
 \caption{Under stress, at 64\KiB. For each relay: goodput as a share of
 the undisturbed run, and the memory it holds. Rows: 1\% packet loss; a
 receiver that stops reading.}
 \label{tab:stress}
-\end{table}
+\end{table*}
 
 \paragraph{Loss and a stalled receiver.} An object stays alive while TCP
 may retransmit it, so loss and slow peers test the lifetime rule.
@@ -288,9 +288,9 @@ the lowest cost per delivered GB. The cores it does not use are free for
 other work. \todomi{workers to the ceiling, each variant; CPU per GB at
 14 workers}
 
-\begin{table}[tb]
+\begin{table*}[t]
 \centering
-\evalasset{table-C-applications}{\columnwidth}{4.4cm}
+\evalasset{table-C-applications}{\textwidth}{4.4cm}
 \caption{The applications in other settings: goodput and host CPU per
 delivered GB of named and of mapped, as ratios to the best stock row.
 Store: the unloaded round trip; one core; too little lent memory.
@@ -298,7 +298,7 @@ Balancer: the unloaded round trip; a mix of reply sizes; many open
 connections; too little lent memory.}
 \label{tab:apps}
 \label{tab:cache-capacity}
-\end{table}
+\end{table*}
 
 \paragraph{Other settings.} Table~\ref{tab:apps} looks for a setting in
 which lending hurts an application, and does not find one.
