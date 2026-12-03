@@ -22,16 +22,10 @@ writes blocks from them; the application keeps each buffer available
 until the operation completes. Across all these paths, the application
 and kernel must coordinate when the borrowed memory can be reused. \footnote{Alternatively, Linux can map kernel-held TCP receive pages into the application. This approach is less common and has two limitations. First, since the pages may be shared, Linux maps them read-only. Second, only full, suitably aligned payload pages qualify where other bytes are copied~\cite{tcpmmap}.}
 
-Our goal is to develop a generic, hardware-agnostic zero-copy mechanism
-that leaves I/O memory under kernel ownership, with a lifetime
-independent of any single process. Accordingly, we present \sys. Its
-\emph{lend, don't borrow} design reverses the direction of buffer
-lending: the kernel supplies and recycles the buffers, lending the
-application access to a completed range of bytes, which we call an
-\emph{object}.
-
-In the key-value store example described above, for every GET operation, the object already resides in the kernel memory. Now with a kernel-owned buffer we can send the same value to multiple clients concurrently without buffer copy or buffer duplication. 
-Importantly, since the kernel controls the buffer's lifetime, it reclaims the respective pages only after their last use.
+Our goal is to make zero-copy I/O work across network and storage paths
+without relying on specialized hardware or modifying the process page tables at runtime. 
+Accordingly, we present \sys. Its \emph{lend, don't
+borrow} design reverses the direction of buffer lending: the kernel supplies and recycles buffers in segmented and dedicated memory regions with a lifetime independent of any single process. DIAMOND offers two modes of operation: \emph{named mode} and \emph{mapped mode}, which we describe next.
 
 \paragraph{Named mode.} A data mover needs the value's name and not its
 bytes. In named mode the store holds a handle to the object. It keeps
@@ -63,6 +57,9 @@ streams, UDP datagrams and blocks read from storage. IO-Lite shared
 immutable buffers across I/O paths, and PASTE let a key-value store keep
 a received buffer and send it again~\cite{iolite,paste}. Both chose who
 would share a buffer before the packet was stored.
+
+Using \sys in the key-value store example above, for every GET operation, the object already resides in kernel memory and can be sent to multiple clients concurrently without buffer copying or duplication. 
+Importantly, since the kernel controls the buffer's lifetime, it reclaims the respective pages only after their last use.
 
 We implement \sys in Linux and expose objects through \iouring.
 \sys is as fast as the best existing path when the copy it removes is
