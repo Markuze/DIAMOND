@@ -25,30 +25,15 @@ and kernel must coordinate when the borrowed memory can be reused. \footnote{Alt
 Our goal is to make zero-copy I/O work across network and storage paths
 without relying on specialized hardware or modifying the process page tables at runtime. 
 Accordingly, we present \sys. Its \emph{lend, don't
-borrow} design reverses the direction of buffer lending: the kernel supplies and recycles buffers in segmented and dedicated memory regions with a lifetime independent of any single process. DIAMOND offers two modes of operation: \emph{named mode} and \emph{mapped mode}, which we describe next.
+borrow} design reverses the direction of buffer lending: the kernel supplies and recycles buffers in segmented and dedicated memory regions with a lifetime independent of any single process. DIAMOND offers two modes of operation: 
+\begin{itemize}[leftmargin=3mm]
+    \item \textbf{Named mode.} A data mover needs the value's name and not its bytes. In named mode the store holds a handle to the object. It keeps the object for as long as the key lives, sends any range of it to any number of sockets, and reads only the fields it asks for. On-NIC memory gave data movers the same bargain for the hottest values, on the devices that expose such memory~\cite{nicmem}. Named mode gives it for every value, in kernel memory. The application sees no page, so the kernel checks a handle and a range and needs nothing else: no privilege, and no change to the driver.
 
-\paragraph{Named mode.} A data mover needs the value's name and not its
-bytes. In named mode the store holds a handle to the object. It keeps
-the object for as long as the key lives, sends any range of it to any
-number of sockets, and reads only the fields it asks for. On-NIC memory
-gave data movers the same bargain for the hottest values, on the devices
-that expose such memory~\cite{nicmem}. Named mode gives it for every
-value, in kernel memory. The application sees no page, so the kernel
-checks a handle and a range and needs nothing else: no privilege, and no
-change to the driver.
+    \item \textbf{Mapped mode.} A store that verifies or updates a record in place needs the bytes. In mapped mode it maps a dedicated I/O area, and payload arrives there, writable. The area holds payload and nothing else. Object bounds, socket state and device request descriptors stay outside it, and the kernel parses its own copies of packet headers. Memory set apart in this way has been lent before, to a device the kernel does not trust~\cite{damn}; \sys lends it to a process. The area supplies a device's receive queues, so the mapper can reach payload queued for other services. Registering it therefore requires \capnetadmin, as Linux's zero-copy receive does~\cite{zcrxreg}. The lifetime still belongs to the kernel: a packet queued for another service stays readable after the mapping process exits.
+\end{itemize}
 
-\paragraph{Mapped mode.} A store that verifies or updates a record in
-place needs the bytes. In mapped mode it maps a dedicated I/O area, and
-payload arrives there, writable. The area holds payload and nothing
-else. Object bounds, socket state and device request descriptors stay
-outside it, and the kernel parses its own copies of packet headers.
-Memory set apart in this way has been lent before, to a device the
-kernel does not trust~\cite{damn}; \sys lends it to a process. The area
-supplies a device's receive queues, so the mapper can reach payload
-queued for other services. Registering it therefore requires
-\capnetadmin, as Linux's zero-copy receive does~\cite{zcrxreg}. The
-lifetime still belongs to the kernel: a packet queued for another
-service stays readable after the mapping process exits.
+
+
 
 In both modes the kernel decides who may use a range of bytes after the
 stack has processed the packet. Nothing is asked of the network device,
