@@ -24,44 +24,31 @@
 \section{Evaluation}
 \label{sec:eval}
 
-We ask three questions of both modes.
-\begin{itemize}
-  \item \textbf{Large payloads.} Does lending beat every existing
-    mechanism, the existing zero-copy paths included, when the copy it
-    removes is large?
-  \item \textbf{Small payloads.} Does it cost anything when there is
-    almost nothing to save?
-  \item \textbf{Two modes.} Do named and mapped perform alike, so that
-    an application chooses between them by the access it needs and not
-    by speed?
-\end{itemize}
-The answers are yes, no and yes, each within a bound that the figures
-give. From 16\KiB up, lending is the cheapest path or within an eighth
-of it. It costs nothing in the applications, which copy a small payload
-as before; a bare sender or relay of 1 and 2\KiB messages pays for one
-call per message. The two modes are one curve from 16\KiB up. The
-answers hold for the mechanisms taken alone (\S\ref{sec:eval:tcp}), in a
-key-value store (\S\ref{sec:eval:store}) and in a load balancer
-(\S\ref{sec:eval:lb}).
+We evaluate \sys at two levels. Microbenchmarks
+(\S\ref{sec:eval:tcp}) isolate the mechanisms: TCP receive, send and
+forwarding from 1\KiB to 1\MiB, in named and in mapped mode, against
+copying and each of Linux's zero-copy paths. They also cover request
+latency, a UDP relay, scaling to eight workers and to jumbo frames, a
+relay that reads every byte, and packet loss with a stalled receiver.
+Macrobenchmarks place lending in two data movers. A key-value store
+(\S\ref{sec:eval:store}), Dragonfly, is compared with its stock build
+and with memcached, Redis and Valkey, by value size, by share of sets
+and with a flash tier. A load balancer (\S\ref{sec:eval:lb}), HAProxy,
+is compared with its copying and \splice modes, NGINX and FastClick, by
+reply size and by number of workers.
 
-\subsection{Method}
+\subsection{Setup}
 \label{sec:eval:method}
 
-\paragraph{Testbed.} All experiments run on commodity hosts whose
-network devices offer neither header splitting nor per-application flow
-steering. Every path, ours and the existing ones, runs on one kernel
-build, so all of them share the same socket and driver code.
-\todomi{hosts, NICs, link speed, kernel build, worker and interrupt
-placement}
-
-\paragraph{Metrics.} We report goodput and host CPU-seconds per
-delivered GB. CPU time counts the whole host, with interrupt handling
-and buffer reclamation, so it also separates two paths that both fill
-the link. Each point is the trimmed mean of ten full-speed runs, and its
-bar is their standard deviation. The MTU
-is 1500 unless a figure says otherwise, and the tables repeat the main
-cells at MTU 9000. \todomi{the store and balancer figures stand on one
-run until their ten-run tables are in}
+\paragraph{Testbed.} All experiments run on IBM Cloud \code{cxf-48x96}
+virtual machines: 48 vCPUs, 96\,GB of memory and 80\,Gb/s of I/O in each
+direction. Their network devices offer neither header splitting nor
+per-application flow steering. The hosts run Ubuntu 26.04 and a kernel
+built from net-next \todomi{commit}, and every path, ours and the
+existing ones, runs on that one build. Each point is the trimmed mean of
+ten full-speed runs, and its bar is their standard deviation. The MTU is
+1500 unless a figure says otherwise. \todomi{the store and balancer
+figures stand on one run until their ten-run tables are in}
 
 \paragraph{Workers.} A worker is one application thread on a core that
 takes no device interrupts; the kernel's interrupt work runs on other
@@ -76,15 +63,12 @@ full at every size, at 15 to 21\,Gbit/s; Table~\ref{tab:mech} gives
 that cell.
 
 \paragraph{Baselines.} We compare against the best that Linux offers in
-each direction. For send: copying, \msgzc, and \sendzc with a buffer
-pinned per send and with a registered buffer. For forwarding: a copying
-relay, \splice, and a relay that receives into a registered buffer and
-sends it with \sendzc. For receive: copying, TCP's mapped
-receive~\cite{tcpmmap}, and \recvzc~\cite{zcrx}. Our devices have no
-queue that \recvzc can register, so it runs without a device and copies
-every byte. The bottom row of a figure gives the CPU cost of each of our
-points as a ratio to the best existing mechanism at that size. A ratio
-below one means that lending is the cheapest way to move those bytes.
+each direction. Send: copying, \msgzc, and \sendzc with a buffer pinned
+per send and with a registered buffer. Forwarding: a copying relay,
+\splice, and a relay that receives into a registered buffer and sends it
+with \sendzc. Receive: copying, TCP's mapped receive~\cite{tcpmmap}, and
+\recvzc~\cite{zcrx}. Our devices have no queue that \recvzc can
+register, so it runs without a device and copies every byte.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
@@ -480,8 +464,7 @@ which lending hurts an application, and does not find one.
 \subsection{Summary}
 \label{sec:eval:summary}
 
-The three answers hold from the mechanisms to the applications, within
-the bounds above. Where the copy is small, an application that lends
+The results agree from the mechanisms to the applications. Where the copy is small, an application that lends
 copies it as before and costs what the copying program costs. Where it
 is large, named and mapped cost less than every copying path, and less
 than \msgzc, the mapped receive and \splice. They match \sendzc from a
