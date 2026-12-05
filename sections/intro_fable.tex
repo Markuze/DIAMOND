@@ -62,20 +62,8 @@ and a load balancer. For large TCP payloads, forwarding uses up to
 datagrams also reach higher forwarding rates at lower CPU cost per
 byte. The benefits extend to storage: serving 1\MiB values from flash
 uses 49\% less CPU per delivered byte than Dragonfly's stock flash tier.
-Applications retain copying for small payloads where it is cheaper
-(Section~\ref{sec:eval}).
-
-Section~\ref{sec:borrowing} compares existing zero-copy interfaces,
-and Section~\ref{sec:lending} introduces our object and lifetime model.
-Sections~\ref{sec:named} and~\ref{sec:mapped} develop named and mapped
-access, respectively. Section~\ref{sec:impl} describes the implementation
-and test coverage, while Section~\ref{sec:apps} follows the key-value
-store across TCP, UDP, and block I/O. Section~\ref{sec:eval} evaluates
-the mechanisms and applications. Section~\ref{sec:related} discusses
-related work, Section~\ref{sec:discussion} examines limitations and
-remaining work, and Section~\ref{sec:conclusion} concludes.
-
-This paper makes four contributions:
+Applications retain copying for small payloads where it is cheaper.
+To conclude, we make the following contributions:
 \begin{itemize}
     \item \textbf{Lend, don't borrow.} A design in which the kernel
     supplies and recycles I/O buffers, with a lifetime independent of
@@ -84,12 +72,10 @@ This paper makes four contributions:
     to receive, retain, and send data by handle, without mapping its
     pages or changing existing drivers.
     \item \textbf{Mapped mode.} Writable access to dedicated I/O memory,
-    with kernel control state and the header copies used for protocol
-    processing kept outside the mapping, without hardware header
+    with kernel control state kept outside the mapping, without hardware header
     splitting or flow steering.
     \item \textbf{Implementation and evaluation.} A Linux implementation
     supporting TCP, UDP, and block I/O, and an evaluation across message
-    sizes and application workloads, including a key-value store
-    (Section~\ref{sec:eval}).
+    sizes and application workloads.
 \end{itemize}
 

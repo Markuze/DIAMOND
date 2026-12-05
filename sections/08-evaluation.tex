@@ -48,18 +48,6 @@ built from net-next, and every path, ours and the existing ones, runs
 on that one build. Each point is the trimmed mean of ten full-speed
 runs, and its bar is their standard deviation.
 
-\paragraph{Workers.} A worker is one application thread on a core that
-takes no device interrupts; the kernel's interrupt work runs on other
-cores, and the CPU we report counts both.
-Figures~\ref{fig:tcp} to~\ref{fig:udp} use one worker. For TCP
-messages of 16\KiB and more the worker is not the limit: its thread is
-busy for at most 0.54 of a core as an endpoint and 0.89 as a copying
-relay, and it carries what the path gives it. The paths then differ in
-CPU, not in rate. With one call per message under 16\KiB, and with
-UDP, the thread is busy and sets the rate. On eight workers the path is
-full at every size, at 15 to 21\,Gbit/s; Table~\ref{tab:mech} gives
-that cell.
-
 \paragraph{Baselines.} We compare against the best that Linux offers in
 each direction. Send: copying, \msgzc, and \sendzc with a buffer pinned
 per send and with a registered buffer. Forwarding: a copying relay,
@@ -67,6 +55,12 @@ per send and with a registered buffer. Forwarding: a copying relay,
 with \sendzc. Receive: copying, TCP's mapped receive~\cite{tcpmmap}, and
 \recvzc~\cite{zcrx}. Our devices have no queue that \recvzc can
 register, so it runs without a device and copies every byte.
+
+\paragraph{Applications.} We modified two data movers to lend, each in
+named and in mapped mode: Dragonfly, a key-value store with a flash
+tier, and HAProxy, a load balancer. Each is compared with its stock
+build and with its peers. The balancer is also compared with FastClick,
+which bypasses the kernel with DPDK.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
