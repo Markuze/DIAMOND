@@ -65,6 +65,16 @@ uses 49\% less CPU per delivered byte than Dragonfly's stock flash tier.
 Applications retain copying for small payloads where it is cheaper
 (Section~\ref{sec:eval}).
 
+Section~\ref{sec:borrowing} compares existing zero-copy interfaces,
+and Section~\ref{sec:lending} introduces our object and lifetime model.
+Sections~\ref{sec:named} and~\ref{sec:mapped} develop named and mapped
+access, respectively. Section~\ref{sec:impl} describes the implementation
+and test coverage, while Section~\ref{sec:apps} follows the key-value
+store across TCP, UDP, and block I/O. Section~\ref{sec:eval} evaluates
+the mechanisms and applications. Section~\ref{sec:related} discusses
+related work, Section~\ref{sec:discussion} examines limitations and
+remaining work, and Section~\ref{sec:conclusion} concludes.
+
 This paper makes four contributions:
 \begin{itemize}
     \item \textbf{Lend, don't borrow.} A design in which the kernel
