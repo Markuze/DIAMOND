@@ -47,13 +47,29 @@ borrow} design reverses the direction of buffer lending: the kernel supplies and
 
 
 
-We implement \sys within Linux's existing I/O paths.
-An object records the buffer ranges holding a value, even when it spans
-several TCP packets, and supplies those ranges to later operations.
-The same representation connects network and storage I/O: a block read
-can supply a cached value for many replies. TCP still handles ordering
-and retransmission, UDP preserves datagram boundaries, and block
-requests obey the device's layout requirements.
+We expose both modes through \iouring because Linux's fast asynchronous
+I/O lives there. One ring serves sockets and block devices alike and
+takes requests in batches. It already hosts Linux's zero-copy send and
+receive, \sendzc and \recvzc, which borrow; \sys adds lending beside
+them, as new operations and no new system call. Its completions also
+suit lending: a request to retain an arriving value completes when its
+last byte arrives, and a send may wait for the socket to drain.
+
+Beneath this interface, \sys adds two components to the kernel. An
+\emph{object management layer} gathers bytes as they arrive, whether a
+range of a TCP stream spread over many packets, a datagram or a block
+read, into one \emph{object} behind a handle, within a bound set and
+charged at registration. The kernel keeps the object's buffers until the
+handle, every operation in flight and every packet awaiting
+acknowledgment have let go, so sending an object pins nothing and awaits
+no notification. The \emph{MAIO} allocator, a memory allocator for
+I/O~\cite{maio}, supplies a supporting driver's receive buffers from the
+pool that mapped mode exposes, takes each back after its last use, and
+asks nothing of the NIC. Named mode is the object layer over the buffers
+an unmodified driver delivers; mapped mode is the same layer over MAIO's
+pool. In both, the protocols keep their work: TCP orders and
+retransmits, UDP preserves datagram boundaries, and block requests
+follow the device's layout.
 
 % Summary: CLAIMS.md B5 (1 - 0.45), B9, and B17 (1 - 0.51).
 We evaluate both modes with TCP and UDP, a production key-value store,
