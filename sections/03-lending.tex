@@ -5,43 +5,13 @@ Whether a value arrived on a socket or came from a block read, the cache
 indexes it the same way. It holds a handle to a completed \emph{object}.
 The kernel records the object's length and the location of its bytes.
 
-Both modes use this handle (Figure~\ref{fig:modes}). In named mode,
+Both modes use this handle (Figure~\ref{fig:arch}). In named mode,
 the server can copy out a field or submit the object for I/O through
 checked operations. In mapped mode, separate authority to map the I/O
 area also lets the server locate and edit the bytes in place. In either
 mode, the endpoint sets the unit of transfer. TCP can send a range of the
 object, UDP sends a whole datagram, and a block write takes a whole
 object in a device-compatible layout.
-
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[
-  every node/.style={font=\scriptsize,align=center},
-  accessbox/.style={draw,text width=0.40\columnwidth,minimum height=0.40in,inner sep=3pt}]
-\node[accessbox] (namedapp) at (-0.25\columnwidth,0)
-  {Named mode: read-only by handle\\unprivileged application};
-\node[accessbox] (mappedapp) at (0.25\columnwidth,0)
-  {Mapped mode: read/write mapping\\authority over the area};
-\node[accessbox] (namedkernel) at (-0.25\columnwidth,-0.9in)
-  {Network or block data\\no mapping through handle};
-\node[accessbox] (mappedkernel) at (0.25\columnwidth,-0.9in)
-  {Network or block data\\segregated read/write area};
-\node[draw,text width=0.90\columnwidth,minimum height=0.36in,inner sep=3pt]
-  (private) at (0,-1.65in)
-  {Private kernel memory\\control structures and header copies};
-\draw[dashed] (-0.49\columnwidth,-0.44in) -- (0.49\columnwidth,-0.44in);
-\draw[<->] (namedapp.south) -- (namedkernel.north)
-  node[midway,fill=white] {checked\\operations};
-\draw[<->] (mappedapp.south) -- (mappedkernel.north)
-  node[midway,fill=white] {direct\\read/write};
-\draw[->] (mappedkernel.south) -- (private.north)
-  node[midway,fill=white] {network headers\\for parsing};
-\end{tikzpicture}
-\caption{The dashed line separates the application from the kernel. A handle
-names an object in either mode. A mapping gives access to the entire I/O area.
-On network input, the kernel copies headers into private memory before parsing them.}
-\label{fig:modes}
-\end{figure}
 
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
