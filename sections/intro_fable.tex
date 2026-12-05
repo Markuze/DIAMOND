@@ -38,7 +38,7 @@ borrow} design reverses the direction of buffer lending: the kernel supplies and
     pages, named mode requires neither special privileges nor changes
     to existing drivers.
 
-    \item \textbf{Mapped mode.} In this mode, the kernel creates a dedicated memory pool for applications' I/O. Owning this memory separates the buffer lifetime from the application lifetime. Then, any application with \texttt{NET\_CAP\_ADMIN}\footnote{<explain what this is and add reference~\cite{zcrxreg}>.} privileges can map this pool, where it can inspect or modify the data in place. The key-value store in our example can therefore verify or update a value in that area before sending it. 
+    \item \textbf{Mapped mode.} In this mode, the kernel creates a dedicated memory pool for applications' I/O. Owning this memory separates the buffer lifetime from the application lifetime. Then, any application with \capnetadmin\footnote{Linux's capability for administering network interfaces and routing. A mapped network receive pool can contain other services' traffic, so \sys requires this authority. Linux's device-backed zero-copy receive interface requires the same capability when registering a receive queue~\cite{zcrxreg}.} privileges can map this pool, where it can inspect or modify the data in place. The key-value store in our example can therefore verify or update a value in that area before sending it.
     Importantly, this memory region does not contain any kernel state, but only application data and sent and received packets, keeping the kernel's internal state protected.
 
 \end{itemize}
@@ -46,6 +46,24 @@ borrow} design reverses the direction of buffer lending: the kernel supplies and
 
 
 
+
+We implement \sys in Linux around a common object interface for TCP,
+UDP, and block I/O. An object describes a completed byte range held in
+kernel-owned pages, and a handle lets the application retain and use
+that range. The handle, each I/O operation, and the backing pages have
+separate lifetimes: an operation can finish while TCP still needs the
+pages for retransmission. The kernel tracks these uses and recycles the
+pages after the last one. Named mode uses existing drivers; mapped mode
+adds driver support for the dedicated I/O area.
+
+We evaluate both modes with TCP and UDP, and use a key-value store and
+a load balancer to test reuse in applications. In the large-payload
+relay experiments, both modes reduce host CPU time per delivered byte
+compared with copying, with similar costs despite their different access
+permissions. A flash-backed store shows how the same design carries large values
+between storage and the network without copying them through the
+application. For small payloads, application paths retain copying when
+it is cheaper (Section~\ref{sec:eval}).
 
 This paper makes four contributions:
 \begin{itemize}
