@@ -1,8 +1,8 @@
-% Written for the final figure set of macro_eval/paper_figures.md (eight figures, three tables),
-% on the premise that the final runs show: named and mapped perform alike, both beat every
-% alternative on large payloads, and neither adds a heavy cost on small ones.
-% The text states no number. Every number comes from CLAIMS.md once the final runs are in;
-% each place that needs one has a red marker.
+% Written for the figure set of macro_eval/paper_figures.md (eight figures, three tables).
+% Since 2026-12-05 the text states the numbers in hand, on one frozen build: ten runs for the
+% mechanisms and for flash, one run for the store and the balancer. Every number is a row of
+% the repository's CLAIMS.md (B1 to B23). The ten-run tables replace the one-run numbers.
+% A red marker is a cell that has no number yet.
 %
 % A figure is taken from eval/<name>.pdf when that file exists, and is a labelled box otherwise.
 % The names are those of the generator (apps/figures/render.py in the zc_proxy repository).
@@ -35,11 +35,14 @@ We ask three questions of both modes.
     an application chooses between them by the access it needs and not
     by speed?
 \end{itemize}
-The answers are yes, no and yes. They hold for the mechanisms taken
-alone (\S\ref{sec:eval:tcp}), in a key-value store
-(\S\ref{sec:eval:store}) and in a load balancer (\S\ref{sec:eval:lb}).
-An application that moves data has no size, direction or load at which
-it does better by copying or by borrowing.
+The answers are yes, no and yes, each within a bound that the figures
+give. From 16\KiB up, lending is the cheapest path or within an eighth
+of it. It costs nothing in the applications, which copy a small payload
+as before; a bare sender or relay of 1 and 2\KiB messages pays for one
+call per message. The two modes are one curve from 16\KiB up. The
+answers hold for the mechanisms taken alone (\S\ref{sec:eval:tcp}), in a
+key-value store (\S\ref{sec:eval:store}) and in a load balancer
+(\S\ref{sec:eval:lb}).
 
 \subsection{Method}
 \label{sec:eval:method}
@@ -56,17 +59,20 @@ delivered GB. CPU time counts the whole host, with interrupt handling
 and buffer reclamation, so it also separates two paths that both fill
 the link. Each point is the trimmed mean of ten full-speed runs. The MTU
 is 1500 unless a figure says otherwise, and the tables repeat the main
-cells at MTU 9000.
+cells at MTU 9000. \todomi{the store and balancer figures stand on one
+run until their ten-run tables are in}
 
 \paragraph{Baselines.} We compare against the best that Linux offers in
 each direction. For send: copying, \msgzc, and \sendzc with a buffer
 pinned per send and with a registered buffer. For forwarding: a copying
 relay, \splice, and a relay that receives into a registered buffer and
 sends it with \sendzc. For receive: copying, TCP's mapped
-receive~\cite{tcpmmap}, and \recvzc~\cite{zcrx}. Above each of our
-points a figure prints its CPU cost as a ratio to the best existing
-mechanism at that size. A ratio below one means that lending is the
-cheapest way to move those bytes.
+receive~\cite{tcpmmap}, and \recvzc~\cite{zcrx}. Our devices have no
+queue that \recvzc can register, so it runs without a device and copies
+every byte. Hollow marks give the CPU cost of each of our points as a
+ratio to the best existing mechanism at that size, on an axis of their
+own. A ratio below one means that lending is the cheapest way to move
+those bytes.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
@@ -80,11 +86,16 @@ cheapest way to move those bytes.
 \centering
 \evalasset{figure-1-tcp}{\textwidth}{6.5cm}
 \caption{TCP receive, send and forwarding by message size, on one
-worker. Top: goodput. Bottom: host CPU per delivered GB. Named is blue
-with circles and mapped is vermillion with squares. The existing
-zero-copy mechanisms have open marks, and the black dash-dotted line is
-the best copying mode. The dashed line is the path's ceiling. The numbers above our points are
-their CPU cost as a ratio to the best existing mechanism.}
+worker. Top: goodput. Bottom: host CPU per delivered GB, on the left
+axis. Named is blue with filled circles and mapped is vermillion with
+filled squares. The existing zero-copy mechanisms have open marks, and
+the black dash-dotted line is the cheaper copying mode. Thin lines are
+the paths that take the stream and do no work per message. Hollow
+circles and squares give named and mapped CPU as a ratio to the best
+existing mechanism, on the right axis; the dashed line is one. Under
+16\KiB the ratio is to the cheapest path that takes a message. Gray
+lines are controls: raw receive slots, and a relay that sends mapped
+memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
 
@@ -92,28 +103,44 @@ their CPU cost as a ratio to the best existing mechanism.}
 size from 1\KiB to 1\MiB in each direction. Three things show in every
 column.
 
-\emph{Small messages: level.} Up to a few KiB the stack's work per
-message dominates, and copying a small payload is a small part of it.
-Named and mapped cost what the best existing mechanism costs. There is
-no penalty for creating an object, for looking up a handle or for
-reclaiming pages. \todomi{ratio range at 1--4\KiB, each column}
+\emph{Small messages: the work per message.} Up to a few KiB the
+stack's work per message dominates, and copying a small payload is a
+small part of it. Three paths do no work per message: \splice, the
+mapped receive and \recvzc take the stream in large pieces, and their
+lines are flat. Among the paths that take a message, receive with an
+object is the cheapest at every size, 0.72 to 0.90 of the copying
+receive from 1 to 8\KiB, because one call returns a vector of messages.
+A sender and a relay make one call per message. At 4 and 8\KiB named
+send is the cheapest sender, at 0.72 and 0.64 of the next. At 1 and
+2\KiB it costs 1.14 and 1.39 of the cheapest, and a relay costs up to
+1.4 (named) and 1.7 (mapped) of the cheapest relay that takes a message.
+That is the price of one call per message, not of an object: the
+applications below copy a small payload and cost what their copying
+selves cost.
 
 \emph{Large messages: least CPU.} As the message grows, the copy becomes
-most of the copying path's cost and the lines separate. Named and mapped
-use the least CPU per delivered GB of all mechanisms, and carry the
-highest goodput until the path itself is the limit. On send they are
-cheaper than \msgzc and than \sendzc: an object is already kernel
-memory, so a send pins no page and reports no completion to wait for. On
-forwarding they are cheaper than \splice, which moves the same pages but
-through a pipe, one stream at a time. On receive they are cheaper than
-the mapped receive, and they run on this device, where \recvzc does not
-register. \todomi{ratio at 64\KiB and at 1\MiB, each column; the size at
-which the lines cross}
+most of the copying path's cost and the lines separate. From 16\KiB
+named and mapped use less CPU per delivered GB than every copying path:
+0.85 to 0.94 on receive, 0.71 to 0.89 on send and 0.45 to 0.66 on
+forwarding. On receive they also deliver more, 15 to 16\,Gbit/s against
+13 to 14. They are cheaper than three of the existing zero-copy paths.
+On send they cost 0.59 to 0.77 of \msgzc. On receive they cost 0.68 to
+0.73 of the mapped receive, and they run without a copy on this device,
+where \recvzc cannot. On forwarding from 64\KiB the mapped relay costs
+0.82 to 0.93 of \splice, which moves the same pages but through a pipe,
+one stream at a time; the named relay costs 0.88 to 1.01 of it from
+16\KiB. One existing path is level with ours: \sendzc from a registered
+buffer. Named send costs 0.96 to 1.12 of it, and needs neither its
+pinned buffer nor its notification, because an object is already kernel
+memory.
 
-\emph{Two modes: one curve.} The named and mapped lines lie on each
-other in all six panels. Both send the same kernel pages. They differ in
-how the application reaches the bytes, and that costs nothing while the
-application does not read them.
+\emph{Two modes: one curve.} From 16\KiB the named and mapped lines lie
+on each other: within 12\% on receive and send, and within 15\% on
+forwarding. Both send the same kernel pages. They differ in how the
+application reaches the bytes, and that costs nothing while the
+application does not read them. Under 16\KiB a mapped send costs what
+\sendzc costs, 1.7 to 3.4 times a named send from 2 to 8\KiB, so a
+mapped program copies a small send, as the applications below do.
 
 \begin{figure}[tbp]
 \centering
@@ -125,13 +152,16 @@ Through a relay: the time each relay adds to a direct connection.}
 \end{figure}
 
 \paragraph{Round trip.} Throughput at full speed could hide a cost per
-request. Figure~\ref{fig:rr} measures one request at a time. At 64\,B a
-round trip through a named or a mapped server takes as long as through
-the copying server, at the median and at the 99th percentile. As the
-reply grows, the round trip becomes shorter than the copying server's,
-because the server spends less time per byte. A relay tells the same
-story: named and mapped add the least time to a direct connection at
-every size. \todomi{ratios at 64\,B and 64\KiB; added time per relay}
+request. Figure~\ref{fig:rr} measures one request at a time, from 64\,B
+to 64\KiB. Up to 16\KiB the median round trip through a named or a
+mapped server is within 7\% of the copying server's, as is that of the
+\sendzc server. At 64\,B the 99th percentile of all three is 20\% to
+45\% above the copying server's. At 64\KiB the named server's round trip
+is 4\% shorter and takes a fifth less CPU, because the server spends
+less time per byte. A relay tells the same story. Every relay adds 131
+to 153\,$\mu$s to a direct connection up to 4\KiB, and 338 to
+366\,$\mu$s at 64\KiB. The named relay adds 11 to 18\,$\mu$s more than
+the copying relay up to 16\KiB, and 5\,$\mu$s less at 64\KiB.
 
 \begin{figure}[tbp]
 \centering
@@ -145,93 +175,101 @@ and of 8160\,B at MTU 9000, sent singly and eight to a send.}
 \paragraph{UDP.} Objects are not tied to TCP. Figure~\ref{fig:udp} gives
 the highest rate a relay carries without losing a datagram, and what the
 host spends at that rate. With no stream to reassemble, a datagram is an
-object as it arrives. Named and mapped carry a higher rate than the
-copying relay and than the \sendzc relay, at less CPU, for both datagram
-sizes. \todomi{rates and CPU, both sizes}
+object as it arrives. With 1400\,B datagrams the four relays are level:
+1.7 to 2.0\,Gbit/s, at about the same CPU. With 8160\,B datagrams the
+named relay carries 9.0\,Gbit/s without loss and the mapped relay 8.0,
+against 5.9 for the copying relay and 6.6 for the \sendzc relay, at 0.66
+and 0.71 of the copying relay's CPU per delivered GB. Sent eight to a
+call, the mapped relay carries 12.0\,Gbit/s against 10.0 for the best
+existing relay.
 
 \begin{table}[tbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{0pt}
-{\scriptsize DRAFT | kc-big | exp31 | 64\KiB | 4--5 runs\hfill}\\[2pt]
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrlrrr@{}}
+{\scriptsize DRAFT | kc-big | exp34-e8 | 64\KiB | 10 runs\hfill}\\[2pt]
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrlrrr@{}}
 \toprule
  & Workers & MTU & Best existing & CPU/GB & Named & Mapped \\
 \midrule
-Send     & 8 & 1500 & \sendzc reg. & 0.207 & 1.05 & 1.04 \\
-         & 8 & 9000 & \sendzc reg. & 0.219 & 1.00 & 1.02 \\
-         & 1 & 9000 & \sendzc reg. & 0.116 & 0.96 & 1.12 \\
+Receive  & 8 & 1500 & \code{recv()}  & 0.501 & 1.01 & 0.82 \\
+         & 1 & 9000 & \recvzc        & 0.285 & 0.96 & 0.86 \\
+         & 8 & 9000 & \recvzc        & 0.532 & 0.91 & 0.79 \\
 \addlinespace
-Forward  & 1 & 9000 & \splice      & 0.475 & 0.94 & 0.96 \\
-         & 8 & 9000 & \splice      & 0.627 & 0.98 & 1.09 \\
+Send     & 8 & 1500 & \sendzc pin.   & 0.205 & 0.96 & 1.02 \\
+         & 1 & 9000 & \sendzc reg.   & 0.138 & 0.94 & 1.01 \\
+         & 8 & 9000 & \sendzc pin.   & 0.200 & 1.07 & 1.02 \\
 \addlinespace
-Read all & 1 & 1500 & \sendzc reg. & 0.594 & 1.11 & 1.01 \\
-         & 1 & 9000 & \sendzc reg. & 0.517 & 1.30 & 1.24 \\
-         & 8 & 1500 & \sendzc reg. & 0.831 & 1.04 & 0.91 \\
-         & 8 & 9000 & \sendzc reg. & 0.834 & 1.07 & 1.00 \\
+Forward  & 8 & 1500 & \splice        & 0.561 & 0.88 & 0.81 \\
+         & 1 & 9000 & \splice        & 0.374 & 1.11 & 0.86 \\
+         & 8 & 9000 & \splice        & 0.535 & 0.88 & 0.82 \\
+\addlinespace
+Read all & 8 & 1500 & \sendzc reg.$^\dagger$ & 0.761 & 1.03 & 0.92 \\
 \bottomrule
 \end{tabular*}
 \caption{The mechanisms in other settings, at 64\KiB: host CPU per
 delivered GB of named and of mapped as a ratio to the best existing
 mechanism, whose own cost is the CPU/GB column. ``Read all'' is a relay
-that reads every byte it forwards. Pending: receive, and a second NIC
-with hardware \recvzc.}
+that reads every byte it forwards. $^\dagger$One run, on the build
+before the others.}
 \label{tab:mech}
 \end{table}
 
 \paragraph{Other settings.} Table~\ref{tab:mech} moves the 64\KiB cell
-of Figure~\ref{fig:tcp} to four other settings. With eight workers every
-mode fills the path, and named and mapped fill it with the least CPU.
-Jumbo frames lower every path's cost per byte and leave the order
-unchanged. On a NIC that does split headers and steer flows, hardware
-\recvzc joins the baselines, and named and mapped match it without
-using either feature. \todomi{the four rows}
+of Figure~\ref{fig:tcp} to eight workers, to jumbo frames, and to both.
+On receive and on forwarding the mapped mode costs 0.79 to 0.86 of the
+best existing path in every setting, and the named mode 0.88 to 1.11. On
+send both are within 7\% of \sendzc. Jumbo frames lower every path's
+cost per byte and leave the order unchanged. Our hosts have no NIC that
+splits headers and steers flows, so hardware \recvzc is not among the
+baselines. \todomi{a second NIC with hardware \recvzc}
 
 \paragraph{A program that reads the data.} Removing a copy helps only if
 the application does not then touch the bytes. zIO loses its gain once
 an application accesses more than a few percent of the data whose copy
 it skipped~\cite{zio}. The last row of Table~\ref{tab:mech} is the worst
 case for us: a relay that reads every byte it forwards. A mapped relay
-reads in place and a named relay copies out what it reads, and both cost
-about what the best existing relay costs. A relay that reads only a
-header costs what a relay that reads nothing costs. Reading and writing
-the mapped area runs at the rate of private memory, so access in place
-has no cost of its own. \todomi{the read-all ratio; mapped memory
-access rate}
+reads in place and costs 0.92 of the best existing relay. A named relay
+copies out what it reads and costs 1.03. Reading and writing the mapped
+area runs at the rate of private memory, within 1\% from 4\KiB to
+1\MiB, so access in place has no cost of its own. \todomi{a relay that
+reads only a header}
 
 \begin{table}[tbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{0pt}
-{\scriptsize DRAFT | kc-big | exp31 | 8 workers | 64\KiB | 4 runs\hfill}\\[2pt]
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+{\scriptsize DRAFT | kc-big | exp34-e8 | 64\KiB | 1 run\hfill}\\[2pt]
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \toprule
- & \multicolumn{2}{c}{MTU 1500} & \multicolumn{2}{c}{MTU 9000} \\
-\cmidrule{2-3}\cmidrule{4-5}
-Relay & Goodput & Held (MB) & Goodput & Held (MB) \\
+ & 1\% loss & \multicolumn{2}{c}{Stall, MTU 1500} & \multicolumn{2}{c}{Stall, MTU 9000} \\
+\cmidrule{3-4}\cmidrule{5-6}
+Relay & Goodput (\%) & Goodput & Held (MB) & Goodput & Held (MB) \\
 \midrule
-Copying       & 1.09 & 15.8 & 1.18 & 16.0 \\
-\splice       & 1.11 &  0.7 & 1.10 &  0.6 \\
-Named         & 1.11 & 29.2 & 1.10 & 29.2 \\
-Mapped object & 1.18 &  8.0 & 1.10 &  8.0 \\
-Raw mapped    & 1.09 &  0.0 & 1.13 &  0.0 \\
+Copying    &  9.9 & 1.06 &  4.0 & 1.12 &  4.0 \\
+\splice    &  9.5 & 1.24 &  0.6 & 1.15 &  0.5 \\
+Named      &  8.9 & 1.11 & 26.1 & 1.12 & 26.1 \\
+Mapped     & 10.9 & 1.18 &  8.0 & 1.09 &  8.0 \\
+Raw mapped &  9.1 & 1.13 &  0.0 & 1.05 &  0.0 \\
 \bottomrule
 \end{tabular*}
-\caption{A receiver that stops reading, at 64\KiB. Goodput is that of
-the other connections while one is stalled, as a ratio to their goodput
-before the stall. Held is the memory kept for the stalled connection.
-Pending: 1\% packet loss.}
+\caption{Loss and a stalled receiver, at 64\KiB. Loss: a relay's
+goodput with 1\% of packets dropped, as a share of its goodput without
+loss, on one worker. Stall: the goodput of the other connections while
+one receiver is stalled, as a ratio to their goodput before the stall,
+and the most memory held for the stalled connection, on eight workers.}
 \label{tab:stress}
 \end{table}
 
 \paragraph{Loss and a stalled receiver.} An object stays alive while TCP
 may retransmit it, so loss and slow peers test the lifetime rule.
-Table~\ref{tab:stress} shows that with 1\% packet loss named and mapped
-keep the same share of their goodput as the copying relay. When one
-receiver stops reading, the other connections keep their goodput, and
-the memory held for the stalled one stays within the socket's limits.
-Lending does not turn a slow peer into held memory without bound.
-\todomi{both rows}
+Table~\ref{tab:stress} shows that with 1\% packet loss every relay keeps
+about a tenth of its goodput, named and mapped among them. When one
+receiver stops reading, the other connections keep their goodput under
+every relay, and the memory held for the stalled one is bounded: 26\,MB
+by the named relay and 8\,MB by the mapped one, against 4\,MB of socket
+buffers by the copying relay. Lending does not turn a slow peer into
+held memory without bound.
 
 \subsection{A key-value store}
 \label{sec:eval:store}
@@ -247,20 +285,24 @@ of memcached, Redis and Valkey at each point.
 \centering
 \evalasset{figure-4-store}{\columnwidth}{6.2cm}
 \caption{The store by value size, on four cores, every request a
-\code{GET}. Top: goodput. Bottom: store-host CPU per delivered GB. The
-numbers above our points are their CPU cost as a ratio to the best stock
-store.}
+\code{GET}. Top: goodput; the dashed line is the path's ceiling. Bottom:
+store-host CPU per delivered GB. Hollow marks give the CPU cost of our
+points as a ratio to the cheapest stock store, on the right axis. The
+purple line is a store of our own that sends with \sendzc.}
 \label{fig:store}
 \end{figure}
 
 \paragraph{By value size.} Figure~\ref{fig:store} has the shape of
 Figure~\ref{fig:tcp}. At 1\KiB a request is parsing, hashing and a
-system call, and the store with lent values is level with the best stock
-store. From tens of KiB up it serves more gigabits per second than any
-stock store and spends less CPU on each, and the distance grows with the
-value. Named and mapped are again one curve: a store does not read the
-values it serves. \todomi{ratios at 1\KiB, 64\KiB and 1\MiB; goodput
-over the best stock store}
+system call. Dragonfly with lent values costs what stock Dragonfly
+costs there, which is 1.16 of memcached, the cheapest stock store at
+that size. From 64\KiB every store fills the path, and they differ in
+what a delivered GB costs. With lent values Dragonfly costs 0.77 to 0.87
+of the cheapest stock store, and 0.65 to 0.79 of its stock self. Named
+and mapped are again one curve, within 8\%: a store does not read the
+values it serves. The lower bound in the figure is a small store of our
+own that sends from a registered buffer with \sendzc; in that store
+named and mapped cost 0.95 to 1.12 of it. \todomi{4 and 16\KiB}
 
 \begin{figure}[tbp]
 \centering
@@ -273,15 +315,20 @@ cores. Panels and lines as in Figure~\ref{fig:store}.}
 \paragraph{By share of sets.} A \code{GET} saves the copy on send. A
 \code{SET} saves the copy on receive, because the value stays on the
 pages it arrived on. Figure~\ref{fig:store-sets} replaces gets with sets
-in steps of 20\%. The gain over the stock stores holds across the whole
-range. No request mix makes the copying store the better choice.
-\todomi{ratio at 0\%, 50\% and 100\% sets}
+in steps of 20\%. Stock Dragonfly copies every value it receives, and
+its goodput falls from 44 to 16\,Gbit/s as sets replace gets. With lent
+values it carries 1.9 to 2.7 times as much from 40\% sets up, at about
+half the CPU per GB. Against memcached, the cheapest stock store here,
+it is level from 20\% to 80\% sets, at 0.92 to 1.05 of its cost. With
+sets only, memcached costs less and carries more.
 
 \begin{figure}[tbp]
 \centering
 \evalasset{figure-8-store-flash}{\columnwidth}{2.2cm}
 \caption{The store on flash: host CPU per delivered GB. (a) Gets served
-from flash, by value size. (b) By share of sets, with 4\KiB values.}
+from flash, by value size. (b) By share of sets, with 64\KiB values. A
+point is left out where a store returns errors, serves from memory, or
+keeps a part of its writes in memory.}
 \label{fig:block}
 \label{fig:cache}
 \end{figure}
@@ -291,8 +338,16 @@ block read. The block that the device fills is an object, and the reply
 sends it without a copy. A set bound for flash is written from the pages
 it arrived on. Figure~\ref{fig:block} compares Dragonfly's flash tier,
 with and without lending, with memcached's extstore, Aerospike and
-Kvrocks. The result is that of memory: level at small values, and less
-CPU per delivered GB as the value grows. \todomi{both panels}
+Kvrocks. Against the tier it patches, the result is that of memory. It
+is level at 16\KiB, where the patch copies. At 64\KiB it costs 0.69 of
+the stock tier's CPU per delivered GB, and at 1\MiB 0.51, where it is
+the cheapest of the five stores. At 16 and 64\KiB Aerospike's engine is
+cheaper than both Dragonfly rows. With sets of 64\KiB the patched tier
+costs 0.67 to 0.71 of the stock tier at every share. From 64\KiB the
+device sets the rate, so the stores are compared at one rate; on a RAM
+disk the patched tier carries 1.5 to 1.6 times what the stock tier
+carries. Under one memory limit it peaks at 0.6\,GB, against 0.24 to
+0.36\,GB for the stock tier.
 
 \subsection{A load balancer}
 \label{sec:eval:lb}
@@ -313,13 +368,16 @@ ceiling.}
 \end{figure}
 
 \paragraph{By reply size.} Figure~\ref{fig:lb} sweeps the reply from
-64\,B to 1\MiB. For small replies the balancer's own work per request
-sets the cost, and all four HAProxy variants are level. For large
-replies every variant reaches the path's ceiling, and they differ in
-what a delivered GB costs. HAProxy with lent buffers costs the least,
-below \splice, which is the best that HAProxy and NGINX have today.
-\todomi{ratios at 1\KiB, 64\KiB and 1\MiB against splice and against
-FastClick}
+1\KiB to 1\MiB. Up to 16\KiB the balancer's own work per request sets
+the cost, the patch copies the reply, and the HAProxy variants are
+level, within 5\%. From 64\KiB every variant reaches the path's ceiling,
+and they differ in what a delivered GB costs. With lent buffers HAProxy
+costs 0.78 of its copying self at 64\KiB and 0.58 to 0.64 at 1\MiB.
+Against \splice, the best that HAProxy and NGINX have today, it is level
+at 256\KiB and costs 0.80 to 0.89 at 1\MiB. FastClick bypasses the
+kernel and is cheaper for small replies; at 1\MiB HAProxy with named
+buffers carries 40\,Gbit/s at 0.83 of FastClick's CPU per delivered GB.
+\todomi{NGINX; \splice under 256\KiB; replies under 1\KiB}
 
 \begin{figure}[tbp]
 \centering
@@ -330,11 +388,11 @@ Panels and lines as in Figure~\ref{fig:lb}.}
 \end{figure}
 
 \paragraph{By workers.} Figure~\ref{fig:lb-workers} grows the balancer
-from 2 to 14 workers. With lent buffers it reaches the path's ceiling
-with fewer workers than any other variant, and past that point it keeps
-the lowest cost per delivered GB. The cores it does not use are free for
-other work. \todomi{workers to the ceiling, each variant; CPU per GB at
-14 workers}
+from 2 to 14 workers. On two workers HAProxy with lent buffers carries
+23\,Gbit/s against 13 for its copying self, at 0.68 to 0.70 of the cost
+per delivered GB. It carries what HAProxy with \splice carries, at 1.07
+to 1.10 of its cost. The cores it does not use are free for other work.
+\todomi{4 to 14 workers: workers to the ceiling, each variant}
 
 \begin{table}[tbp]
 \centering
@@ -408,11 +466,14 @@ which lending hurts an application, and does not find one.
 \subsection{Summary}
 \label{sec:eval:summary}
 
-The three answers hold from the mechanisms to the applications. Where
-the copy is small, named and mapped cost what the best existing path
-costs. Where it is large, they cost less than every existing path, the
-zero-copy ones included, and they do so on a device that offers the
-kernel no help. The two modes perform alike, so the choice between them
-is the choice of access: a handle for an application that moves bytes,
-the bytes themselves for one that changes them. A data mover has no
-reason to copy and none to borrow.
+The three answers hold from the mechanisms to the applications, within
+the bounds above. Where the copy is small, an application that lends
+copies it as before and costs what the copying program costs. Where it
+is large, named and mapped cost less than every copying path, and less
+than \msgzc, the mapped receive and \splice. They match \sendzc from a
+registered buffer without its pin or its notification, and they do so
+on a device that offers the kernel no help. From 16\KiB the two modes
+perform alike, so the choice between them is the choice of access: a
+handle for an application that moves bytes, the bytes themselves for one
+that changes them. Above a few KiB a data mover has no reason to copy,
+and little to gain by borrowing.
