@@ -69,10 +69,9 @@ relay, \splice, and a relay that receives into a registered buffer and
 sends it with \sendzc. For receive: copying, TCP's mapped
 receive~\cite{tcpmmap}, and \recvzc~\cite{zcrx}. Our devices have no
 queue that \recvzc can register, so it runs without a device and copies
-every byte. Hollow marks give the CPU cost of each of our points as a
-ratio to the best existing mechanism at that size, on an axis of their
-own. A ratio below one means that lending is the cheapest way to move
-those bytes.
+every byte. The bottom row of a figure gives the CPU cost of each of our
+points as a ratio to the best existing mechanism at that size. A ratio
+below one means that lending is the cheapest way to move those bytes.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
@@ -86,16 +85,15 @@ those bytes.
 \centering
 \evalasset{figure-1-tcp}{\textwidth}{6.5cm}
 \caption{TCP receive, send and forwarding by message size, on one
-worker. Top: goodput. Bottom: host CPU per delivered GB, on the left
-axis. Named is blue with filled circles and mapped is vermillion with
-filled squares. The existing zero-copy mechanisms have open marks, and
-the black dash-dotted line is the cheaper copying mode. Thin lines are
-the paths that take the stream and do no work per message. Hollow
-circles and squares give named and mapped CPU as a ratio to the best
-existing mechanism, on the right axis; the dashed line is one. Under
-16\KiB the ratio is to the cheapest path that takes a message. Gray
-lines are controls: raw receive slots, and a relay that sends mapped
-memory with \sendzc.}
+worker. Top: goodput. Middle: host CPU per delivered GB. Bottom: the
+CPU of named and of mapped as a ratio to the best existing mechanism at
+that size, with its value; the dashed line is one. Named is blue with
+circles and mapped is vermillion with squares. The existing zero-copy
+mechanisms have open marks, and the black dash-dotted line is the
+cheaper copying mode. Thin lines are the paths that take the stream and
+do no work per message; under 16\KiB the ratio is to the cheapest path
+that takes a message. Gray lines are controls: raw receive slots, and a
+relay that sends mapped memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
 
@@ -285,10 +283,10 @@ of memcached, Redis and Valkey at each point.
 \centering
 \evalasset{figure-4-store}{\columnwidth}{6.2cm}
 \caption{The store by value size, on four cores, every request a
-\code{GET}. Top: goodput; the dashed line is the path's ceiling. Bottom:
-store-host CPU per delivered GB. Hollow marks give the CPU cost of our
-points as a ratio to the cheapest stock store, on the right axis. The
-purple line is a store of our own that sends with \sendzc.}
+\code{GET}. Top: goodput; the dashed line is the path's ceiling. Middle:
+store-host CPU per delivered GB. Bottom: the CPU of our points as a
+ratio to the cheapest stock store at that size. The purple line is a
+store of our own that sends with \sendzc.}
 \label{fig:store}
 \end{figure}
 
