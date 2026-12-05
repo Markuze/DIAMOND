@@ -62,11 +62,11 @@ read, into one \emph{object} behind a handle, within a bound set and
 charged at registration. The kernel keeps the object's buffers until the
 handle, every operation in flight and every packet awaiting
 acknowledgment have let go, so sending an object pins nothing and awaits
-no notification. The \emph{MAIO} allocator, a memory allocator for
-I/O~\cite{maio}, supplies a supporting driver's receive buffers from the
-pool that mapped mode exposes, takes each back after its last use, and
-asks nothing of the NIC. Named mode is the object layer over the buffers
-an unmodified driver delivers; mapped mode is the same layer over MAIO's
+no notification. The \emph{mapped-buffer allocator} supplies a
+supporting driver's receive buffers from the pool that mapped mode
+exposes, takes each back after its last use, and asks nothing of the
+NIC. Named mode is the object layer over the buffers an unmodified
+driver delivers; mapped mode is the same layer over the allocator's
 pool. In both, the protocols keep their work: TCP orders and
 retransmits, UDP preserves datagram boundaries, and block requests
 follow the device's layout.

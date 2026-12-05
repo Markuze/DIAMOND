@@ -38,8 +38,8 @@ them. It assumed the NIC could split transport headers from payload.
 A zero-copy send transferred
 ownership to the kernel, which could return it to the pool without a
 transmit-completion notification~\cite{maio}. \sys's allocator keeps
-MAIO's name and its rule that kernel metadata stays outside the mapping;
-it no longer assumes that the NIC splits headers from payload.
+MAIO's rule that kernel metadata stays outside the mapping; it no longer
+assumes that the NIC splits headers from payload.
 
 On our modified virtio-net path the driver supplies buffers and the kernel
 keeps the header copies it parses in private memory. That choice extends
