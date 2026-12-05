@@ -57,10 +57,15 @@ with \sendzc. Receive: copying, TCP's mapped receive~\cite{tcpmmap}, and
 register, so it runs without a device and copies every byte.
 
 \paragraph{Applications.} We modified two data movers to lend, each in
-named and in mapped mode: Dragonfly, a key-value store with a flash
-tier, and HAProxy, a load balancer. Each is compared with its stock
-build and with its peers. The balancer is also compared with FastClick,
-which bypasses the kernel with DPDK.
+named and in mapped mode: Dragonfly~\cite{dragonfly}, a key-value store
+with a flash tier, and HAProxy~\cite{haproxy}, a load balancer. Each is
+compared with its stock build and with its peers: the store with
+memcached~\cite{memcached}, Redis~\cite{redis} and Valkey~\cite{valkey},
+the balancer with NGINX~\cite{nginx}. The balancer is also compared
+with FastClick~\cite{fastclick}, a modular software router configured as
+a load balancer. FastClick bypasses the kernel with DPDK~\cite{dpdk}, a
+set of user-space libraries and drivers that let an application poll
+the NIC itself.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
@@ -327,8 +332,10 @@ keeps a part of its writes in memory.}
 block read. The block that the device fills is an object, and the reply
 sends it without a copy. A set bound for flash is written from the pages
 it arrived on. Figure~\ref{fig:block} compares Dragonfly's flash tier,
-with and without lending, with memcached's extstore, Aerospike and
-Kvrocks. Against the tier it patches, the result is that of memory. It
+with and without lending, with memcached's
+extstore~\cite{extstore}, Aerospike~\cite{aerospike} and
+Kvrocks~\cite{kvrocks}. Against the tier it patches, the result is that
+of memory. It
 is level at 16\KiB, where the patch copies. At 64\KiB it costs 0.69 of
 the stock tier's CPU per delivered GB, and at 1\MiB 0.51, where it is
 the cheapest of the five stores. At 16 and 64\KiB Aerospike's engine is

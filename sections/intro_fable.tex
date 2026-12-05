@@ -101,7 +101,8 @@ and a load balancer. For large TCP payloads, forwarding uses up to
 55\% less host CPU time per delivered byte than copying. Large UDP
 datagrams also reach higher forwarding rates at lower CPU cost per
 byte. The benefits extend to storage: serving 1\MiB values from flash
-uses 49\% less CPU per delivered byte than Dragonfly's stock flash tier.
+uses 49\% less CPU per delivered byte than Dragonfly's stock flash
+tier~\cite{dragonfly}.
 Applications retain copying for small payloads where it is cheaper.
 To conclude, we make the following contributions:
 \begin{itemize}
