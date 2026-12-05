@@ -23,45 +23,45 @@ until the operation completes. Across all these paths, the application
 and kernel must coordinate when the borrowed memory can be reused. \footnote{Alternatively, Linux can map kernel-held TCP receive pages into the application. This approach is less common and has two limitations. First, since the pages may be shared, Linux maps them read-only. Second, only full, suitably aligned payload pages qualify where other bytes are copied~\cite{tcpmmap}.}
 
 Our goal is to make zero-copy I/O work across network and storage paths
-without relying on specialized hardware or modifying the process page tables at runtime. 
+without relying on specialized hardware or modifying the process page tables at runtime, and without bypassing the kernel's network stack. 
 Accordingly, we present \sys. Its \emph{lend, don't
-borrow} design reverses the direction of buffer lending: the kernel supplies and recycles buffers in segmented and dedicated memory regions with a lifetime independent of any single process. DIAMOND offers two modes of operation: 
-\begin{itemize}[leftmargin=3mm]
-    \item \textbf{Named mode.} A data mover needs the value's name and not its bytes. In named mode the store holds a handle to the object. It keeps the object for as long as the key lives, sends any range of it to any number of sockets, and reads only the fields it asks for. On-NIC memory gave data movers the same bargain for the hottest values, on the devices that expose such memory~\cite{nicmem}. Named mode gives it for every value, in kernel memory. The application sees no page, so the kernel checks a handle and a range and needs nothing else: no privilege, and no change to the driver.
+borrow} design reverses the direction of buffer lending: the kernel supplies and recycles buffers in dedicated memory regions with a lifetime independent of any single process. 
+\sys offers two modes of operation, whose interfaces are exposed via \iouring:
+\begin{itemize}[leftmargin=1mm]
+    \item \textbf{Named mode.} In this mode, an application retains and
+    reuses I/O data by handle, without mapping its pages. In the
+    key-value store example, the store keeps a handle to each value in
+    its index and uses that handle to send the value, or any part of it,
+    to multiple clients. When it needs to inspect a field, it requests
+    just those bytes. The kernel checks the handle and byte range for
+    each operation. Because the application has no direct access to the
+    pages, named mode requires neither special privileges nor changes
+    to existing drivers.
 
-    \item \textbf{Mapped mode.} A store that verifies or updates a record in place needs the bytes. In mapped mode it maps a dedicated I/O area, and payload arrives there, writable. The area holds payload and nothing else. Object bounds, socket state and device request descriptors stay outside it, and the kernel parses its own copies of packet headers. Memory set apart in this way has been lent before, to a device the kernel does not trust~\cite{damn}; \sys lends it to a process. The area supplies a device's receive queues, so the mapper can reach payload queued for other services. Registering it therefore requires \capnetadmin, as Linux's zero-copy receive does~\cite{zcrxreg}. The lifetime still belongs to the kernel: a packet queued for another service stays readable after the mapping process exits.
+    \item \textbf{Mapped mode.} In this mode, the kernel creates a dedicated memory pool for applications' I/O. Owning this memory separates the buffer lifetime from the application lifetime. Then, any application with \texttt{NET\_CAP\_ADMIN}\footnote{<explain what this is and add reference~\cite{zcrxreg}>.} privileges can map this pool, where it can inspect or modify the data in place. The key-value store in our example can therefore verify or update a value in that area before sending it. 
+    Importantly, this memory region does not contain any kernel state, but only application data and sent and received packets, keeping the kernel's internal state protected.
+
 \end{itemize}
 
 
 
 
-In both modes the kernel decides who may use a range of bytes after the
-stack has processed the packet. Nothing is asked of the network device,
-neither header splitting nor flow steering. The same objects carry TCP
-streams, UDP datagrams and blocks read from storage. IO-Lite shared
-immutable buffers across I/O paths, and PASTE let a key-value store keep
-a received buffer and send it again~\cite{iolite,paste}. Both chose who
-would share a buffer before the packet was stored.
 
-Using \sys in the key-value store example above, for every GET operation, the object already resides in kernel memory and can be sent to multiple clients concurrently without buffer copying or duplication. 
-Importantly, since the kernel controls the buffer's lifetime, it reclaims the respective pages only after their last use.
-
-We implement \sys in Linux and expose objects through \iouring.
-\sys is as fast as the best existing path when the copy it removes is
-small, and faster as the payload grows, with fewer prerequisites.
-\textcolor{red}{[Numbers from Section~\ref{sec:eval}, when it is done.]}
 This paper makes four contributions:
 \begin{itemize}
-  \item \textbf{Lend, don't borrow.} A model in which the kernel owns
-    I/O buffers and lends access to them, so that a buffer's lifetime is
-    independent of any process.
-  \item \textbf{Named mode.} Zero-copy receive, retention and send for
-    an unprivileged application, by handle, with existing drivers.
-  \item \textbf{Mapped mode.} In-place access to payload in a dedicated
-    I/O area, with kernel state and parsed headers kept outside the
-    mapping, and no hardware header splitting or flow steering.
-  \item \textbf{Evidence.} An implementation for TCP, UDP and block I/O,
-    and an evaluation against copying and against Linux's zero-copy
-    paths, by message size and in a key-value store
+    \item \textbf{Lend, don't borrow.} A design in which the kernel
+    supplies and recycles I/O buffers, with a lifetime independent of
+    any single process or operation.
+    \item \textbf{Named mode.} An interface for unprivileged applications
+    to receive, retain, and send data by handle, without mapping its
+    pages or changing existing drivers.
+    \item \textbf{Mapped mode.} Writable access to dedicated I/O memory,
+    with kernel control state and the header copies used for protocol
+    processing kept outside the mapping, without hardware header
+    splitting or flow steering.
+    \item \textbf{Implementation and evaluation.} A Linux implementation
+    supporting TCP, UDP, and block I/O, and an evaluation across message
+    sizes and application workloads, including a key-value store
     (Section~\ref{sec:eval}).
 \end{itemize}
+
