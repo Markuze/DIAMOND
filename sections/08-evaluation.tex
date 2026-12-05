@@ -57,7 +57,8 @@ placement}
 \paragraph{Metrics.} We report goodput and host CPU-seconds per
 delivered GB. CPU time counts the whole host, with interrupt handling
 and buffer reclamation, so it also separates two paths that both fill
-the link. Each point is the trimmed mean of ten full-speed runs. The MTU
+the link. Each point is the trimmed mean of ten full-speed runs, and its
+bar is their standard deviation. The MTU
 is 1500 unless a figure says otherwise, and the tables repeat the main
 cells at MTU 9000. \todomi{the store and balancer figures stand on one
 run until their ten-run tables are in}
@@ -166,7 +167,8 @@ the copying relay up to 16\KiB, and 5\,$\mu$s less at 64\KiB.
 \evalasset{figure-3-udp}{\columnwidth}{4.2cm}
 \caption{A UDP relay. (a) The highest rate it carries with no loss. (b)
 Host CPU per delivered GB at that rate. Datagrams of 1400\,B at MTU 1500
-and of 8160\,B at MTU 9000, sent singly and eight to a send.}
+and of 8160\,B at MTU 9000, sent singly and eight to a send. An arrow
+marks a rate that held with CPU to spare and was not tried higher.}
 \label{fig:udp}
 \end{figure}
 
@@ -178,8 +180,10 @@ object as it arrives. With 1400\,B datagrams the four relays are level:
 named relay carries 9.0\,Gbit/s without loss and the mapped relay 8.0,
 against 5.9 for the copying relay and 6.6 for the \sendzc relay, at 0.66
 and 0.71 of the copying relay's CPU per delivered GB. Sent eight to a
-call, the mapped relay carries 12.0\,Gbit/s against 10.0 for the best
-existing relay.
+call, no relay is short of CPU at the 9 to 12\,Gbit/s that the search
+has reached, so those rates are floors and not limits. The named and the
+mapped relay spend the least CPU per delivered GB there, 0.54 and 0.53
+against 0.65 to 0.69. \todomi{the limits with eight to a send}
 
 \begin{table}[tbp]
 \centering
