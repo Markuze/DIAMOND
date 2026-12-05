@@ -13,8 +13,8 @@ Copied unchanged on 2026-11-24 from the `zc_proxy` repository at commit
 | `refs.bib` | The references. |
 | `usenix2019_v3.sty` | The USENIX template. |
 | `sections/` | One file per section, `00-abstract.tex` to `10-discussion.tex`. `08-evaluation-long.tex` is not built. |
-| `figures/` | The figures, as LaTeX. `rx.tex`, `tx.tex` and `fwd.tex` are placeholders, `style.tex` holds the plot styles, and `rrkv.tex` is not built. |
-| `eval/` | Empty. Graphs for the evaluation go here. |
+| `figures/` | The figures. `architecture.pdf` is Figure 1, drawn in the repository by `talks/diamond_architecture_build.py`. Of the LaTeX files, `rx.tex`, `tx.tex` and `fwd.tex` are placeholders, `style.tex` holds the plot styles, and `rrkv.tex` is not built. |
+| `eval/` | The evaluation's graphs, as PDF, drawn in the repository by `apps/figures/render.py`. |
 | `supporting/` | The Markdown notes below. Not part of the build. |
 
 ## The notes in `supporting/`
