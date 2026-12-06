@@ -64,19 +64,28 @@ The object management layer gives each retained range of data an object handle a
 The two memory regions in the figure provide different levels of access to this data. Ordinary kernel buffers (blue) remain unmapped and support named access with existing drivers. Mapped mode adds a dedicated I/O area (orange), which a privileged application can read and write directly. Supplying receive buffers from this area requires software integration in the driver, but no hardware header splitting or flow steering. Importantly, this dedicated memory area contains only I/O data, while object metadata, protocol state, and other kernel control structures remain in private kernel
 memory.
 
-To conclude, we make the following contributions:
+To conclude, this paper makes four contributions:
 \begin{itemize}
     \item \textbf{Lend, don't borrow.} A design in which the kernel
-    supplies and recycles I/O buffers, with a lifetime independent of
-    any single process or operation.
+    supplies and recycles I/O buffers independently of any single
+    process or operation. Separate handle, operation, and page lifetimes
+    let applications retain data and reuse it across requests without
+    managing the underlying pages.
     \item \textbf{Named mode.} An interface for unprivileged applications
-    to receive, retain, and send data by handle, without mapping its
-    pages or changing existing drivers.
-    \item \textbf{Mapped mode.} Writable access to dedicated I/O memory,
-    with kernel control state kept outside the mapping, without hardware header
-    splitting or flow steering.
+    to receive, retain, and send data by handle, and inspect only
+    selected fields. The kernel checks access rights and byte ranges
+    without mapping the pages or changing existing drivers. The same
+    retained object can be reused across sockets and storage paths.
+    \item \textbf{Mapped mode.} Writable access for privileged
+    applications to a dedicated I/O area, with object metadata and
+    kernel control state kept outside the mapping. Driver integration
+    supplies receive buffers from this area without hardware header
+    splitting or flow steering; the kernel continues to manage page
+    reclamation.
     \item \textbf{Implementation and evaluation.} A Linux implementation
-    supporting TCP, UDP, and block I/O, and an evaluation across message
-    sizes and application workloads.
+    spanning TCP, UDP, and block I/O, with mechanism benchmarks and
+    key-value-store and load-balancer workloads. The evaluation measures
+    CPU cost, throughput, and latency, and identifies when copying
+    remains preferable.
 \end{itemize}
 
