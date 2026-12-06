@@ -40,16 +40,22 @@ neighboring data. \emph{Writable payload} lets it edit the bytes in
 place, provided it preserves bytes still used by I/O. Send-only calls
 are marked N/A for retaining and accessing received data.
 
-The remaining columns describe where an interface can be used.
-\emph{Hardware-independent receive} requires neither device support for
-separating headers from payload nor steering each application's flows
-to dedicated queues. It may still require driver changes. The
-\emph{network and storage interface} column asks whether one interface
-can receive or read data without copying, retain it, and reuse it across
-TCP, UDP, and block I/O. Pipes, file sends, and registered buffers already
-connect particular storage and network paths; this column requires
-coverage of all three. The \sys entries describe the design;
-Section~\ref{sec:impl} identifies the implemented paths.
+The hardware columns separate device requirements from receive
+placement. \emph{Hardware-agnostic I/O} means the listed payload path
+needs neither exposed device memory nor special packet-placement
+features, under its stated access model. It may still require driver
+integration.
+\emph{Receive without hardware header splitting or flow steering} asks
+whether receive can work without those two NIC features; send-only
+paths are N/A. Neither mark implies isolation between applications
+sharing a mapped area.
+
+Finally, the \emph{network and storage interface} column asks whether one
+interface can receive or read data without copying, retain it, and reuse
+it across TCP, UDP, and block I/O. Pipes, file sends, and registered
+buffers already connect particular storage and network paths; this
+column requires coverage of all three. The \sys entries describe the
+design; Section~\ref{sec:impl} identifies the implemented paths.
 
 \subsection{Payload access and isolation}
 \label{sec:borrowing:services}
@@ -84,9 +90,18 @@ paths. Copy-free receive selected the readers' buffer pool before
 placing data, and access rights applied to that pool. Shared buffers
 were immutable, but an application could modify an unshared buffer in
 place~\cite{iolite}. PASTE provided writable access through a netmap
-extension and driver support. It did not require header splitting or
-flow steering for receive, but isolating applications required hardware
-partitioning of DMA memory~\cite{paste}.
+extension and driver support. Its zero-copy path also works with ordinary
+DRAM; persistence requires nonvolatile memory. Receive does not require
+header splitting or flow steering, but isolating applications requires
+hardware partitioning of DMA memory~\cite{paste}.
+
+On-NIC memory offers another placement option. The nicmem design
+exposes device memory for applications to map and manage. Its nmNFV
+path keeps received payload on the NIC using hardware header splitting.
+The evaluated nmKVS path instead keeps hot values there for repeated
+sends; it
+uses NIC memory only on transmit, so its receive entry in
+Table~\ref{tab:capabilities} is N/A~\cite{nicmem}.
 
 \sys provides both forms of access over kernel-owned buffers. In named
 mode, the kernel checks the handle and requested byte range without
@@ -125,6 +140,13 @@ PASTE let a key-value store retain received values for later replies in
 mapped nonvolatile memory, without a block-device I/O path. The
 application replaced retained receive buffers with free buffers;
 fixed-size buffers could also leave unused space~\cite{paste}.
+
+In nmKVS, the application tracks sends from each hot value through a
+reference count and transmit-completion callbacks. It updates the NIC
+buffer only after those sends finish; meanwhile, a separate pending
+buffer holds a new value, and replies may copy from it. This permits
+reuse and writable access, but leaves safe buffer updates with the
+application~\cite{nicmem}.
 
 A storage-backed variant of the store can read a value directly into an
 aligned application buffer and send it from there on later
