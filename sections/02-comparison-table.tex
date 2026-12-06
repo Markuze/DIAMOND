@@ -5,75 +5,73 @@
 \renewcommand{\yes}{\textcolor{green!45!black}{\ding{51}}}
 \renewcommand{\no}{\textcolor{red}{\ding{55}}}
 \setlength{\tabcolsep}{2.5pt}
-\renewcommand{\arraystretch}{1.05}
+\renewcommand{\arraystretch}{1.08}
 \setlength{\arrayrulewidth}{0.3pt}
 \setlength{\dashlinedash}{0.5pt}
 \setlength{\dashlinegap}{2pt}
 \newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
 \begin{tabular}{@{}
-  >{\raggedright\arraybackslash}p{0.164\textwidth}
-  >{\raggedright\arraybackslash}p{0.16\textwidth}
-  >{\centering\arraybackslash}p{0.079\textwidth}
-  >{\centering\arraybackslash}p{0.096\textwidth}
-  >{\raggedright\arraybackslash}p{0.107\textwidth}
-  >{\raggedright\arraybackslash}p{0.175\textwidth}
-  >{\raggedright\arraybackslash}p{0.145\textwidth}@{}}
+  >{\raggedright\arraybackslash}p{0.22\textwidth}
+  >{\centering\arraybackslash}p{0.095\textwidth}
+  >{\centering\arraybackslash}p{0.10\textwidth}
+  >{\centering\arraybackslash}p{0.12\textwidth}
+  >{\centering\arraybackslash}p{0.11\textwidth}
+  >{\centering\arraybackslash}p{0.15\textwidth}
+  >{\centering\arraybackslash}p{0.14\textwidth}@{}}
 \toprule
-Mechanism & Retained reference & Kernel recycles
-  & Edits in place
-  & I/O path & Hardware requirements & Driver support \\
+Mechanism & Retain data & Kernel recycles & Payload access
+  & In-place edits & NIC requirement & Driver integration \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
 \msgzc, \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & Own send buffer & \no & \yes{} after release & Socket send & Ordinary NIC & Stock driver \\
+  & N/A & \no & Owned & \yes & Ordinary & None \\
 \capabilityrowrule
 \recvzc (host buffers)~\cite{zcrx,zcrxreg}
-  & Slot in receive pool & \no & \yes & TCP receive & Header split and flow steering & Receive-pool support \\
+  & \yes & \no & Owned & \yes & Split + steer & Required \\
 \capabilityrowrule
 devmem TCP~\cite{devmem}
-  & Token for a buffer fragment & \no & Depends on exporter & TCP receive & Header split and flow steering & DMA-BUF receive support \\
+  & \yes & \no & Provider & Provider & Split + steer & Required \\
 \capabilityrowrule
 TCP receive mapping~\cite{tcpmmap}
-  & Full payload pages & \yes & \no & TCP receive & NIC example uses header split & Full-page payload layout \\
+  & \yes & \yes & Mapped & \no & Page layout & None \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & Bytes queued in a pipe & \yes & \no & Files, sockets, pipes & Ordinary devices & Stock driver \\
+  & \yes & \yes & Handle & \no & Ordinary & None \\
 \capabilityrowrule
 Direct I/O + fixed-buffer \sendzc~\cite{openapi,sendzcdoc}
-  & Own aligned buffer & \no & \yes & Storage to socket & Ordinary NIC and storage & Stock driver \\
+  & \yes & \no & Owned & \yes & Ordinary & None \\
 \capabilityrowrule
 File + \sendfile~\cite{sendfileapi}
-  & Range in a file & \yes & \no{} via \sendfile & File to socket & Ordinary devices & Stock driver \\
+  & \yes & \yes & Handle & \no & Ordinary & None \\
 \capabilityrowrule
 sockmap~\cite{sockmap}
-  & No payload reference & N/A & N/A & Socket redirect & Ordinary NIC & Stock driver \\
+  & \no & N/A & N/A & N/A & Ordinary & None \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
 IO-Lite~\cite{iolite}
-  & Ranges in a shared pool & \yes & \yes{} if unshared & Sockets, files & Ordinary devices & Select pool before placement \\
+  & \yes & \yes & Mapped & Exclusive & Ordinary & Required \\
 \capabilityrowrule
 PASTE~\cite{paste}
-  & Mapped packet buffer & \no & \yes & Sockets, persistent memory & Ordinary NIC. Persistence needs nonvolatile memory. & Extended netmap \\
+  & \yes & \no & Mapped & \yes & Ordinary & Required \\
 \capabilityrowrule
 MAIO~\cite{maio}
-  & Mapped buffer until send or return & \yes{} after send & \yes{} while owned & TCP sockets & Assumes header split. Isolation adds steering. & Receive integration proposed \\
+  & \yes & On send & Mapped & \yes & Split & Proposed \\
 \capabilityrowrule
 nicmem~\cite{nicmem}
-  & Cached copy on NIC & \no & \yes & Socket send & Exposed NIC memory & NIC-memory integration \\
+  & \yes & \no & Mapped & \yes & NIC memory & Required \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{\sys extensions}} \\
+\multicolumn{7}{@{}l}{\emph{\sys object design}} \\
 \textbf{Named mode}
-  & Checked byte range by handle & \yes & \no & TCP, UDP, block & \textbf{Ordinary NIC} & \textbf{Stock driver} \\
+  & \yes & \yes & Handle & \no & \textbf{Ordinary} & \textbf{None} \\
 \capabilityrowrule
 \textbf{Mapped mode}
-  & Handle and privileged whole-area mapping & \yes & \yes & TCP objects & \textbf{Ordinary NIC} & \textbf{Receive-area integration} \\
-\addlinespace[1.5pt]
-\hspace{0.5em}\emph{UDP prototype}
-  & Slot in the same area & \no & \yes & UDP receive/relay & Ordinary NIC & Same integration \\
+  & \yes & \yes & Mapped & \yes & \textbf{Ordinary} & \textbf{Required} \\
 \bottomrule
 \end{tabular}
-\caption{Who retains, edits, and recycles I/O data. \yes{} denotes support,
-\no{} its absence, and N/A the absence of an application payload reference.
-Mapped UDP objects and mapped block I/O remain design extensions.}
+\caption{Retention, access, and deployment requirements.
+\yes{} denotes support and \no{} its absence. Section~\ref{sec:background:criteria}
+explains the categories and qualifications. The \sys rows describe the
+object design. Sections~\ref{sec:impl} and~\ref{sec:eval} give implementation
+and test coverage.}
 \label{tab:capabilities}
 \end{table*}

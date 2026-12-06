@@ -25,36 +25,46 @@ The index entry and the buffer therefore have distinct lifetimes.
 \subsection{Comparison criteria}
 \label{sec:background:criteria}
 
-Table~\ref{tab:capabilities} starts with what the store can keep for a
-later request. A file offset names data already in a file. A zero-copy
-send uses a buffer the store already owns. A named \sys handle gives
-access to a value even if its page holds other records. A mapped store
-can edit that value, but its access extends to the whole area.
-The next column asks what happens on eviction.
-If the \emph{kernel recycles} the backing memory, the store can drop its
-reference and leave the kernel to track remaining users. Otherwise the
-application must manage its own buffer or return a slot to a pool.
+Table~\ref{tab:capabilities} first asks whether the store can retain data
+for later I/O. This includes file data and nicmem's separate cached
+copy. Send-only interfaces are N/A for retaining input. With
+\emph{kernel recycling}, the store drops its reference and the kernel
+tracks remaining users. Otherwise the application manages its buffer
+or returns it to a pool. MAIO does this automatically \emph{on send},
+when ownership transfers back to the kernel.
 
-\emph{Edits in place} means the listed access lets the application
-overwrite the retained bytes once outstanding users have finished.
-Selecting a range for a transfer grants no such right by itself.
+\emph{Payload access} distinguishes application-supplied memory
+(\emph{Owned}), a direct mapping (\emph{Mapped}), and access through a
+descriptor or object name (\emph{Handle}). A handle grants access
+through the listed interface without exposing the backing memory.
+For devmem TCP, the memory \emph{Provider} determines CPU access and
+writability. \emph{In-place edits} require the application to preserve
+bytes still used by I/O. IO-Lite permits edits only with
+\emph{Exclusive} ownership. N/A elsewhere means that the interface
+provides no application payload reference.
 
-The remaining columns identify the I/O path, hardware requirements,
-and driver support. \emph{Ordinary} means the path needs no exposed NIC
-memory, hardware header splitting, or per-application flow steering.
-Both \sys modes work on ordinary NICs. Named receive uses a stock
-driver. Mapped receive requires driver integration to supply buffers
-from its dedicated area. For existing Linux paths, the required driver
-support may already be available. Buffer layout and other device
-capabilities still matter. A TCP send can fall back to
-copying if the route lacks scatter/gather support~\cite{msgzerocopy},
-and direct I/O requires file-system or device support and
-alignment~\cite{openapi}.
+The last two columns separate NIC requirements from driver integration.
+\emph{Ordinary} needs neither exposed NIC memory nor hardware header
+splitting or flow steering. \emph{Split} and \emph{Split + steer} require
+header splitting, with flow steering in the latter case.
+\emph{Page layout} requires eligible full payload pages.
+\emph{NIC memory} requires exposed device memory.
+Driver integration is \emph{Required} when the path needs specific
+driver support, which may already ship in Linux. \emph{None} permits
+stock drivers, subject to the listed hardware and layout requirements.
+MAIO assumes header splitting and adds steering for per-application
+isolation. Its receive-driver integration remains \emph{Proposed}.
+Both \sys modes use ordinary NICs. Named receive needs no driver
+integration. Mapped receive requires the driver to supply buffers from
+its dedicated area.
 
-The indented UDP row describes the measured
-mapped relay. It borrows a slot from the receive area and returns it
-after the send releases the bytes. Mapped TCP objects leave that return
-to the kernel (\S\ref{sec:mapped:recycle}).
+The \sys rows describe the common object design. The measured mapped
+UDP relay instead leases receive slots and returns them after the send
+releases the bytes. Mapped datagram objects and mapped block I/O remain
+design extensions (\S\ref{sec:impl}). Other qualifications still apply.
+A TCP send can copy if the route lacks scatter/gather
+support~\cite{msgzerocopy}, and direct I/O requires file-system or device
+support and alignment~\cite{openapi}.
 
 \subsection{Payload access and isolation}
 \label{sec:borrowing:services}
