@@ -1,6 +1,6 @@
 % Requirements and tradeoffs, rather than an overall ranking of zero-copy mechanisms.
 % Keep deployment requirements distinct from access, retention and buffer-lifetime obligations.
-\section{What Zero-Copy Interfaces Require}
+\section{Background and Related Work}
 \label{sec:borrowing}
 
 Reusing I/O data safely requires rules for who may access the bytes and
@@ -9,107 +9,53 @@ interfaces define those rules and what they require from applications,
 drivers, and hardware. These tradeoffs provide the context for \sys's
 design.
 
-The key-value store in our example receives a new value when a client issues a SET. The store then records a reference to the value, e.g., a pointer or a handle, in its index under that key. When a later GET for the same key results in a cache hit, the store uses this reference to locate the value’s buffer and send the value to the client.
+The key-value store in our example receives a new value when a client
+issues a SET. The store then records a reference to the value, e.g., a
+pointer or a handle, in its index under that key. When a later GET for
+the same key results in a cache hit, the store uses this reference to
+locate the value's buffer and send the value to the client.
 
+For a zero-copy reply, the kernel sends the value directly from the
+buffer identified by this reference. If the store removes the value
+from its cache while a reply is in progress, deleting the index entry
+does not end the kernel's use of the buffer. The buffer must remain in
+memory, with its contents unchanged, for as long as any reply uses it.
+The index entry and the buffer therefore have distinct lifetimes.
 
-For a zero-copy reply, the kernel sends the value directly from the buffer identified by this reference. If the store removes the value from its cache while a reply is in progress, deleting the index entry does not end the kernel’s use of the buffer. The buffer must remain in memory, with its contents unchanged, for as long as any reply uses it. The index entry and the buffer therefore have distinct lifetimes. Table~\ref{tab:space} compares how existing zero-copy approaches and DIAMOND’s named and mapped modes address these access and lifetime requirements.
+\subsection{Comparison criteria}
+\label{sec:background:criteria}
 
+Table~\ref{tab:capabilities} compares existing interfaces with \sys's
+named and mapped modes. It groups interfaces available in unmodified
+Linux, prior research systems, and the \sys extensions. A checkmark
+means that an interface provides a capability under the conditions
+explained below; a cross means it does not. N/A marks a capability
+outside the interface's scope.
 
-\begin{table*}[t]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.08}
-\setlength{\arrayrulewidth}{0.3pt}
-\setlength{\dashlinedash}{0.5pt}
-\setlength{\dashlinegap}{2pt}
-\newcommand{\solutionrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
-\begin{tabular}{@{}
-  >{\raggedright\arraybackslash}p{0.18\textwidth}
-  >{\raggedright\arraybackslash}p{0.25\textwidth}
-  >{\raggedright\arraybackslash}p{0.25\textwidth}
-  >{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
-\toprule
-Mechanism & Access and reuse & Setup requirements & Costs and limitations \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
-\msgzc, default \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & Application buffers; repeated sends
-  & Socket or \iouring send API
-  & Zero-copy path pins pages per send. Preserve bytes until notified \\
-\solutionrowrule
-Registered \sendzc~\cite{sendzcdoc}
-  & Registered buffers; repeated sends
-  & Register an application buffer pool
-  & Pages stay pinned across sends. Reuse notifications remain \\
-\solutionrowrule
-Hardware \recvzc~\cite{zcrx,zcrxreg}
-  & Writable payload area; retained receive slots
-  & Header split, flow steering, dedicated queues. Registration needs \capnetadmin
-  & The application returns slots. Retained slots reduce receive capacity \\
-\solutionrowrule
-devmem TCP~\cite{devmem}
-  & Received ranges in device buffers
-  & Device-buffer binding, header split and flow steering
-  & Device memory can be inaccessible to the CPU. Release received fragments \\
-\solutionrowrule
-TCP page remapping~\cite{tcpmmap}
-  & Read-only mappings of received pages
-  & Eligible full, aligned payload pages
-  & Copy or otherwise consume ineligible bytes. Manage mappings \\
-\solutionrowrule
-\splice, \code{tee}~\cite{spliceapi}
-  & Unmapped pipe data; \code{tee} duplicates references
-  & Linux pipe APIs
-  & Pipe capacity and access order constrain reuse \\
-\solutionrowrule
-Direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
-  & One application pool for device reads and socket sends
-  & Device-compatible layout and pinned, registered buffers
-  & Refill only after the device and socket release the bytes \\
-\solutionrowrule
-File + \sendfile~\cite{sendfileapi}
-  & File offsets; repeated range sends
-  & Linux file API
-  & Requires a suitable input file and output descriptor \\
-\solutionrowrule
-sockmap~\cite{sockmap}
-  & Socket streams redirected by BPF
-  & Load a BPF program and attach sockets
-  & Redirect interface; no retained-range handle \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{Prior research systems}} \\
-IO-Lite~\cite{iolite}
-  & Read-only shared buffers; retained slices
-  & Modified OS buffering and drivers
-  & Copy-free receive requires selecting readers before placement \\
-\solutionrowrule
-PASTE~\cite{paste}
-  & Stores and resends received values in mapped buffers
-  & netmap extension and driver support
-  & Isolating applications requires DMA partitioning; fixed-size buffers can waste space \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{\sys extensions}} \\
-\textbf{Named mode}
-  & Checked, read-only access by handle
-  & Socket or device permissions; standard network drivers
-  & Retained ranges can keep whole buffers. Some inputs require copying \\
-\solutionrowrule
-\textbf{Mapped mode}
-  & Object handles and read/write access to a dedicated I/O area
-  & Network receive needs driver integration and \capnetadmin{} at registration
-  & Whole-area mapping exposes other services' data. Preserve bytes used by outstanding I/O \\
-\bottomrule
-\end{tabular}
-\caption{Requirements for retaining and reusing I/O data. The \sys rows
-describe the design for TCP, UDP and block I/O. In either mode, block
-I/O requires a layout the device accepts. Section~\ref{sec:impl}
-identifies the implemented paths.}
-\label{tab:space}
-\end{table*}
+The first two columns distinguish retaining data from recycling its
+memory. \emph{Retention across operations} lets input outlive the
+operation that produced it, so the store can keep a value for later
+replies. With \emph{kernel-managed recycling}, releasing a reference is
+sufficient: the kernel tracks outstanding I/O and recycles memory after
+its last use. The application need not return receive slots or wait for
+buffer-reuse notifications. Retention of input and access to received
+payload are N/A for send-only calls.
 
-Table~\ref{tab:capabilities} summarizes the capabilities of the same
-approaches, under the requirements in Table~\ref{tab:space}.
+The next two columns describe access to the bytes. \emph{Byte-range
+isolation} permits access to a sub-page range without exposing
+neighboring data on a shared page. \emph{Writable payload} permits
+in-place edits, but does not permit overwriting bytes still used by I/O.
+An interface can provide one capability without the other.
+
+The final two columns describe generality. \emph{Hardware-independent
+receive} requires neither NIC header splitting nor application-specific
+flow steering; it can still require software changes. A common
+\emph{network and storage interface} supports zero-copy input acquisition
+and later I/O across TCP, UDP, and block devices. Pipes, file sends, and
+registered buffers already connect particular storage and network paths;
+this column asks whether one retained-data interface covers all three.
+The \sys entries describe the design, with implemented coverage
+identified in Section~\ref{sec:impl}.
 
 \begin{table*}[t]
 \centering
@@ -143,29 +89,29 @@ Hardware \recvzc~\cite{zcrx,zcrxreg}
   & \yes & \no & \no & \yes & \no & \no \\
 \capabilityrowrule
 devmem TCP~\cite{devmem}
-  & \yes & \no & \no & \yes\textsuperscript{a} & \no & \no \\
+  & \yes & \no & \no & \yes & \no & \no \\
 \capabilityrowrule
 TCP page remapping~\cite{tcpmmap}
-  & \yes & \yes\textsuperscript{b} & \no & \no & \yes\textsuperscript{b} & \no \\
+  & \yes & \yes & \no & \no & \yes & \no \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & \yes & \yes & \yes & \no & \yes & \no\textsuperscript{e} \\
+  & \yes & \yes & \yes & \no & \yes & \no \\
 \capabilityrowrule
 Direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
-  & \yes & \no & \no & \yes & N/A & \no\textsuperscript{e} \\
+  & \yes & \no & \no & \yes & N/A & \no \\
 \capabilityrowrule
 File + \sendfile~\cite{sendfileapi}
-  & \yes & \yes & \no & \no & N/A & \no\textsuperscript{e} \\
+  & \yes & \yes & \no & \no & N/A & \no \\
 \capabilityrowrule
 sockmap~\cite{sockmap}
   & \no & N/A & N/A & N/A & \yes & \no \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
 IO-Lite~\cite{iolite}
-  & \yes & \yes & \no & \yes\textsuperscript{c} & \yes & \yes \\
+  & \yes & \yes & \no & \yes & \yes & \yes \\
 \capabilityrowrule
 PASTE~\cite{paste}
-  & \yes & \no & \no & \yes & \yes\textsuperscript{d} & \no\textsuperscript{e} \\
+  & \yes & \no & \no & \yes & \yes & \no \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{\sys extensions}} \\
 \textbf{Named mode}
@@ -175,52 +121,19 @@ PASTE~\cite{paste}
   & \yes & \yes & \no & \yes & \yes & \yes \\
 \bottomrule
 \end{tabular}
-\caption{Capability comparison. \yes: supported for eligible inputs;
+\caption{Capabilities for retaining and reusing I/O data.
+\yes: supported under the conditions in
+\S\ref{sec:borrowing:services}--\S\ref{sec:borrowing:costs};
 \no: not provided by the listed interface; N/A: outside its scope.
-Setup requirements and remaining limits are in Table~\ref{tab:space}.}
+Section~\ref{sec:background:criteria} defines the columns.}
 \label{tab:capabilities}
-\smallskip
-\begin{minipage}{\textwidth}
-\footnotesize
-\textit{Column meanings.} Retention lets input outlive the operation that
-produced it. Retention and payload access are N/A for send-only calls.
-With kernel-managed recycling, releasing a data reference is sufficient:
-the kernel tracks outstanding I/O, without application-managed receive-slot
-returns or reuse notifications. Byte-range isolation permits access to
-sub-page ranges without exposing neighboring data on shared
-pages. Writable access permits edits in place, while bytes used by I/O
-must remain unchanged. Hardware-independent receive needs neither NIC
-header splitting nor application-specific flow steering. The last
-column requires a common retained-data interface for zero-copy input
-acquisition and later I/O across TCP, UDP, and block I/O.
-\par\smallskip
-\textit{Qualifications.}
-\textsuperscript{a} Device-buffer access depends on the exporter; a CPU
-mapping is not guaranteed.
-\textsuperscript{b} TCP remapping admits eligible full pages only. The
-application still manages mappings; the kernel tracks remaining page
-references after unmapping.
-\textsuperscript{c} IO-Lite permits in-place updates only to unshared
-buffers; shared buffers remain immutable.
-\textsuperscript{d} PASTE needs hardware partitioning to isolate applications.
-\textsuperscript{e} Pipes, file sends, and registered buffers already
-bridge particular storage and network paths. PASTE persists data in
-nonvolatile memory, without block I/O. These bridges do not supply the full
-interface required by the last column.
-\par\smallskip
-Named mode supports unprivileged applications and standard network
-drivers. Mapped receive requires administrative registration and driver
-integration; its mapping protects kernel control state but exposes the
-whole I/O area. The \sys marks describe the design;
-Section~\ref{sec:impl} identifies implemented coverage.
-\end{minipage}
 \end{table*}
 
-\subsection{Access and protection}
+\subsection{Payload access and isolation}
 \label{sec:borrowing:services}
 \label{sec:borrowing:gap}
 
-An I/O interface must also define how the store can access the value
+An I/O interface must define how the store can access the value
 identified by its reference. The store can forward a value unchanged
 without reading it, but verifying a field or updating a record requires
 access to its contents.
@@ -233,36 +146,66 @@ or packet headers.
 
 Existing receive interfaces address this exposure in different ways.
 Linux's TCP receive mapping is read-only and accepts only full,
-suitably aligned payload pages~\cite{tcpmmap}. Linux's hardware-assisted
-zero-copy receive offers writable payload buffers, but the stack treats
-those registered buffers as unreadable. The device must therefore place
-headers in separate kernel memory. Dedicated queues and flow steering
-keep unrelated traffic out of the payload buffers~\cite{zcrx}.
+suitably aligned payload pages; other bytes must be copied or consumed
+separately~\cite{tcpmmap}. Linux's hardware-assisted zero-copy receive
+offers writable payload buffers, but the stack treats those registered
+buffers as unreadable. The device must therefore place headers in
+separate kernel memory. Dedicated queues and flow steering keep
+unrelated traffic out of the payload buffers, and registration requires
+network administration privilege~\cite{zcrx,zcrxreg}. Device-memory TCP
+also relies on header splitting and flow steering. Its payload access
+depends on the buffer provider: a CPU mapping is not
+guaranteed~\cite{devmem}.
+
+IO-Lite modified OS buffering and drivers to share buffers across I/O
+paths. Copy-free receive selected the readers' buffer pool before
+placing data, and access rights applied to that pool. Shared buffers
+were immutable, but an application could modify an unshared buffer in
+place~\cite{iolite}. PASTE provided writable access through a netmap
+extension and driver support. It did not require header splitting or
+flow steering for receive, but isolating applications required hardware
+partitioning of DMA memory~\cite{paste}.
 
 \sys provides both forms of access over kernel-owned buffers. In named
 mode, the kernel checks the handle and requested byte range without
-mapping the pages into the store. Mapped mode gives the store direct,
-writable access to a dedicated I/O area, with kernel control state kept
-outside it. The standard network stack can read these buffers and
-identify packet destinations after arrival, so mapped receive needs no
-hardware header splitting or flow steering. Mapped receive still
+mapping the pages into the store. This supports unprivileged
+applications and standard network drivers. Mapped mode gives the store
+direct, writable access to a dedicated I/O area, with kernel control
+state kept outside it. The standard network stack can read these
+buffers and identify packet destinations after arrival, so mapped
+receive needs no hardware header splitting or flow steering. It still
 requires software driver integration. The mapping can also expose other
 services' payload in that area, so registering the area requires network
 administration privilege.
 
-\subsection{Retaining data and reusing buffers}
+\subsection{Retention and buffer reuse}
 \label{sec:borrowing:costs}
 
 Retaining data for later I/O is already possible. A file offset and
-length identify file-backed data for repeated \sendfile
-operations~\cite{sendfileapi}. Pipes retain bytes, and \code{tee} can
-duplicate their references, although access follows pipe
-order~\cite{spliceapi}. IO-Lite shared immutable buffers across I/O
-paths, and PASTE retained received values for later replies in a
-key-value store~\cite{iolite,paste}.
+length identify file-backed data for repeated \sendfile operations,
+provided the input file and output descriptor support the
+transfer~\cite{sendfileapi}. Pipes retain bytes, and \code{tee} can
+duplicate their references, although pipe capacity and access order
+constrain reuse~\cite{spliceapi}. In contrast, sockmap redirects socket
+streams through an attached BPF program without giving the application
+a handle to retain and resend a range~\cite{sockmap}.
 
-A storage-backed variant of the store can also read a value directly from storage into an aligned
-application buffer and send it from there on later
+These interfaces impose different buffer-management duties. With TCP
+page remapping, the application manages its mappings; after unmapping,
+the kernel tracks any remaining page references~\cite{tcpmmap}.
+Hardware-assisted receive requires the application to return receive
+slots, and retaining a value in a slot reduces capacity for new
+arrivals~\cite{zcrx}. Device-memory TCP similarly requires releasing
+received fragments~\cite{devmem}.
+
+IO-Lite reclaimed shared buffers by reference count~\cite{iolite}.
+PASTE let a key-value store retain received values for later replies in
+mapped nonvolatile memory, without a block-device I/O path. The
+application replaced retained receive buffers with free buffers;
+fixed-size buffers could also leave unused space~\cite{paste}.
+
+A storage-backed variant of the store can read a value directly into an
+aligned application buffer and send it from there on later
 hits~\cite{openapi,sendzcdoc}. Registering the buffer pool amortizes
 pinning across requests, but its pages remain pinned even while entries
 are idle. By comparison, default \sendzc and \msgzc pin pages for each
@@ -270,12 +213,14 @@ send that uses their zero-copy path~\cite{msgzerocopy,sendzcdoc}.
 
 Several \code{GET}s can send from one unchanged application buffer
 concurrently. Before refilling it, however, the store must account for
-every device operation and send still using those bytes. Zero-copy send
-interfaces report when the memory can be reused, and these notifications
-can be batched~\cite{msgzerocopy,sendzcdoc}. Retaining a value in its
-receive slot also reduces capacity for new arrivals~\cite{zcrx}.
+every device operation and send still using those bytes. Registered
+sends still report when memory can be reused, and these notifications
+can be batched~\cite{msgzerocopy,sendzcdoc}. File-backed data must likewise
+remain unchanged while a zero-copy send uses it~\cite{sendfileapi}.
 
 In \sys, the kernel tracks outstanding uses and controls page
-reclamation. A mapped application must still preserve bytes used by I/O.
-Section~\ref{sec:lending} explains the separate handle, operation, and
-page lifetimes behind both modes.
+reclamation. Retaining a small range can keep a larger buffer live, and
+some inputs still require copying. A mapped application must preserve
+bytes used by I/O, and block I/O in either mode requires a layout the
+device accepts. Section~\ref{sec:lending} explains the separate handle,
+operation, and page lifetimes behind both modes.
