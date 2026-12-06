@@ -9,9 +9,11 @@ interfaces define those rules and what they require from applications,
 drivers, and hardware. These tradeoffs provide the context for \sys's
 design.
 
-For the key-value store in our example, one value received in a
-\code{SET} or read from storage may serve many later \code{GET}s. The
-store needs a reference it can keep in its index and use to send the
+The key-value store in our example receives a new value when a client
+issues a \code{SET}. A \code{GET} can also bring a value into memory:
+when the requested value is absent from the cache, the store reads it
+from storage. Once cached, that value can serve many later \code{GET}s.
+The store needs a reference it can keep in its index and use to send the
 same bytes in each reply. Even after the store removes a value from its
 cache, a reply already in progress may still need the bytes. Those bytes
 must remain unchanged while the reply uses them.
