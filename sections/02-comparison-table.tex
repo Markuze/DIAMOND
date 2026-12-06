@@ -11,59 +11,60 @@
 \setlength{\dashlinegap}{2pt}
 \newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
 \begin{tabular}{@{}
-  >{\raggedright\arraybackslash}p{0.222\textwidth}
-  >{\centering\arraybackslash}p{0.148\textwidth}
-  >{\centering\arraybackslash}p{0.153\textwidth}
-  >{\centering\arraybackslash}p{0.102\textwidth}
-  >{\centering\arraybackslash}p{0.192\textwidth}
-  >{\centering\arraybackslash}p{0.126\textwidth}@{}}
+  >{\raggedright\arraybackslash}p{0.217\textwidth}
+  >{\centering\arraybackslash}p{0.136\textwidth}
+  >{\centering\arraybackslash}p{0.144\textwidth}
+  >{\centering\arraybackslash}p{0.092\textwidth}
+  >{\centering\arraybackslash}p{0.114\textwidth}
+  >{\centering\arraybackslash}p{0.112\textwidth}
+  >{\centering\arraybackslash}p{0.118\textwidth}@{}}
 \toprule
- & \multicolumn{3}{c}{Capabilities} & \multicolumn{2}{c}{Deployment} \\
-\cmidrule(lr){2-4}\cmidrule(l){5-6}
+ & \multicolumn{4}{c}{Capabilities} & \multicolumn{2}{c}{Deployment} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-7}
 Mechanism & Reuse payload in later I/O & Kernel-managed buffer lifetime
-  & Write access & Hardware agnostic & No driver integration \\
+  & Write access & Static page mapping & No driver integration & Hardware agnostic \\
 \midrule
-\multicolumn{6}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
+\multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
 \msgzc, \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & N/A & \no & \yes & \yes & \yes \\
-\capabilityrowrule
-\recvzc (host buffers)~\cite{zcrx,zcrxreg}
-  & \yes & \no & \yes & \no & \no \\
-\capabilityrowrule
-devmem TCP~\cite{devmem}
-  & \yes & \no & \yes & \no & \no \\
-\capabilityrowrule
-TCP receive mapping~\cite{tcpmmap}
-  & \yes & \yes & \no & Conditional & \yes \\
+  & N/A & \no & \yes & \yes & \yes & \yes \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & FIFO only & \yes & \no & \yes & \yes \\
+  & FIFO only & \yes & \no & N/A & \yes & \yes \\
 \capabilityrowrule
 Direct I/O + fixed-buffer \sendzc~\cite{openapi,sendzcdoc}
-  & \yes & \no & \yes & \yes & \yes \\
+  & \yes & \no & \yes & \yes & \yes & \yes \\
 \capabilityrowrule
 File + \sendfile~\cite{sendfileapi}
-  & \yes & \yes & \no & \yes & \yes \\
+  & \yes & \yes & \no & N/A & \yes & \yes \\
 \capabilityrowrule
 sockmap~\cite{sockmap}
-  & \no & N/A & \no & \yes & \yes \\
-\midrule
-\multicolumn{6}{@{}l}{\emph{Prior research systems}} \\
-IO-Lite~\cite{iolite}
-  & \yes & \yes & \yes & \no & \no \\
+  & \no & N/A & \no & N/A & \yes & \yes \\
 \capabilityrowrule
+TCP receive mapping~\cite{tcpmmap}
+  & \yes & \yes & \no & \no & \yes & Conditional \\
+\capabilityrowrule
+\recvzc (host buffers)~\cite{zcrx,zcrxreg}
+  & \yes & \no & \yes & \yes & \no & \no \\
+\capabilityrowrule
+devmem TCP~\cite{devmem}
+  & \yes & \no & \yes & Conditional & \no & \no \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
 PASTE~\cite{paste}
-  & \yes & \no & \yes & \yes & \no \\
+  & \yes & \no & \yes & \yes & \no & \yes \\
+\capabilityrowrule
+IO-Lite~\cite{iolite}
+  & \yes & \yes & \yes & Cached & \no & \no \\
 \capabilityrowrule
 nicmem~\cite{nicmem}
-  & \yes & \no & \yes & \no & \no \\
+  & \yes & \no & \yes & \yes & \no & \no \\
 \midrule
-\multicolumn{6}{@{}l}{\emph{\sys object design}} \\
+\multicolumn{7}{@{}l}{\emph{\sys object design}} \\
 \textbf{Named mode}
-  & \yes & \yes & \no & \yes & \yes \\
+  & \yes & \yes & \no & N/A & \yes & \yes \\
 \capabilityrowrule
 \textbf{Mapped mode}
-  & \yes & \yes & \yes & \yes & \no \\
+  & \yes & \yes & \yes & \yes & \no & \yes \\
 \bottomrule
 \end{tabular}
 \caption{Buffer capabilities and portability.

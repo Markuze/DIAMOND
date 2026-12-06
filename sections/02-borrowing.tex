@@ -53,6 +53,22 @@ held buffer. For devmem TCP, the buffer provider must expose a writable
 CPU mapping. A named \sys handle permits checked reads, while a mapped
 area also permits writes.
 
+\emph{Static page mapping} asks whether successive transfers use payload
+pages already mapped into the application. A zero-copy send uses the
+sender's existing mapping even when it pins the pages for each send.
+In \sys, mapped mode reuses one mapping across objects. Named mode
+is N/A because the application never maps the payload. TCP receive mapping
+installs new pages as data arrives~\cite{tcpmmap}. IO-Lite is
+\emph{Cached} because it installs mappings on first transfer and reuses
+them when possible~\cite{iolite}. For devmem TCP, a persistent CPU
+mapping is available only if the buffer provider supports it~\cite{devmem}.
+
+\emph{No driver integration} means the path uses the driver's standard
+I/O operations. A path that needs a dedicated driver feature depends on
+integration even when the feature already ships in Linux. Named receive
+in \sys works with the stock driver. Mapped receive requires the driver
+to supply buffers from the dedicated area.
+
 A path is \emph{hardware agnostic} if it can move payload on ordinary
 devices. For network receive, this includes NICs that write packets into
 host buffers before the driver sees their headers. IO-Lite's copy-free
@@ -71,13 +87,6 @@ full, aligned payload pages. The upstream physical-NIC example uses header
 splitting to produce that layout~\cite{tcpmmap}. The nicmem cache requires
 exposed NIC memory. PASTE's network path works with ordinary DRAM, while
 persistence requires nonvolatile memory~\cite{paste}.
-
-\emph{No driver integration} means the path uses the driver's standard
-I/O operations. A path that needs a dedicated driver feature depends on
-integration even when the feature already ships in Linux. Both \sys
-modes can receive on ordinary NICs. Named
-receive works with the stock driver. Mapped receive requires the driver
-to supply buffers from the dedicated area.
 
 The \sys rows describe the common object design. The measured mapped
 UDP relay instead leases receive slots and returns them after the send
