@@ -30,25 +30,34 @@ fill. Can it \emph{reuse payload in later I/O}? An object handle, a file
 range, and nicmem's cached copy all let the store select a value for a
 later reply. A pipe permits only first-in, first-out reuse because
 both \splice and \code{tee} start at the front of the pipe. A send-only
-call takes a buffer the application already holds.
+call takes a buffer the application already holds, and sockmap redirects
+data without giving the store a reference.
 
-\emph{Kernel-managed buffer lifetime} asks whether the store can drop
-its reference on eviction and leave the kernel to reclaim the pages
-after their last use. If the store must return a receive slot or decide
-when it can refill its own buffer, the answer is no. Sockmap gives the
-application no payload reference to release.
+\emph{Flexible object boundaries} asks whether the store can name the
+exact bytes of a value with one reusable reference, even when the value
+crosses a page or packet boundary. Suppose a \code{SET} value spans
+three TCP segments. PASTE's netmap-based interface exposes each in-order
+segment in a separate receive slot, so the store tracks three buffers
+for one value~\cite{paste}. In either \sys mode, the store supplies the
+value's length and gets one handle for all three pieces. IO-Lite can
+also join slices from several buffers into one aggregate~\cite{iolite}.
 
-Suppose a \code{SET} value spans three TCP segments. PASTE's netmap-based
-TCP interface exposes each in-order segment in a separate receive-ring
-slot~\cite{paste}. To keep the value, the store tracks all three buffers
-and puts spares in their slots. With \sys, the store supplies the
-value's length and gets one handle for all three pieces. Each later
-\code{GET} can send the value by that handle.
-An unprivileged store can do this in named mode without mapping the
-pages. In mapped mode, a privileged store can also edit the value in
-place before serving it. In either mode, the store can release the
-handle on eviction while TCP retains the pages it needs for replies
-already in flight.
+A file offset and length can name a value across pages, as can a range
+within an aligned direct read. TCP receive mapping lets the store select
+bytes within a mapped run, but a partial payload page can interrupt
+that run~\cite{tcpmmap}. With \recvzc and devmem TCP, the store must
+track each fragment of a value~\cite{zcrx,devmem}. In nicmem's nmKVS
+cache, \emph{Copy-in} means the store first copies the value into a NIC
+buffer~\cite{nicmem}.
+
+\emph{Kernel-managed buffer lifetime} asks who reclaims the pages after
+the store evicts a value. In PASTE, the store puts spares in the receive
+ring when it keeps the value and returns the retained buffers to the pool
+after their last use~\cite{paste}. In \sys, an unprivileged store can send
+the value by handle in named mode. A privileged store can also edit it
+in mapped mode before serving it. In both modes the store can release
+the handle on eviction while TCP retains the pages it needs for replies
+in flight. The kernel recycles those pages after their last use.
 
 \emph{Write access} asks whether an application can modify the payload
 in place in a supported configuration. The application must preserve
@@ -92,13 +101,14 @@ splitting to produce that layout~\cite{tcpmmap}. The nicmem cache requires
 exposed NIC memory. PASTE's network path works with ordinary DRAM, while
 persistence requires nonvolatile memory~\cite{paste}.
 
-The \sys rows describe the common object design. The measured mapped
-UDP relay instead leases receive slots and returns them after the send
-releases the bytes. Mapped datagram objects and mapped block I/O remain
-design extensions (\S\ref{sec:impl}). Other qualifications still apply.
-A TCP send can copy if the route lacks scatter/gather
-support~\cite{msgzerocopy}, and direct I/O requires file-system or device
-support and alignment~\cite{openapi}.
+The \sys rows describe the common object design. TCP captures a value by
+length, UDP preserves datagram boundaries, and block reads must meet the
+device's alignment requirements. The measured mapped UDP relay leases
+receive slots and returns them after the send releases the bytes. Mapped
+datagram objects and mapped block I/O remain design extensions
+(\S\ref{sec:impl}). A TCP send can copy if the route lacks scatter/gather
+support~\cite{msgzerocopy}. Direct I/O requires file-system or device
+support~\cite{openapi}.
 
 \subsection{Payload access and isolation}
 \label{sec:borrowing:services}

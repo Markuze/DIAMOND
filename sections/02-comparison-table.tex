@@ -4,72 +4,73 @@
 \footnotesize
 \renewcommand{\yes}{\textcolor{green!45!black}{\ding{51}}}
 \renewcommand{\no}{\textcolor{red}{\ding{55}}}
-\setlength{\tabcolsep}{2.5pt}
+\setlength{\tabcolsep}{2pt}
 \renewcommand{\arraystretch}{1.08}
 \setlength{\arrayrulewidth}{0.3pt}
 \setlength{\dashlinedash}{0.5pt}
 \setlength{\dashlinegap}{2pt}
 \newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
 \begin{tabular}{@{}
-  >{\raggedright\arraybackslash}p{0.217\textwidth}
-  >{\centering\arraybackslash}p{0.136\textwidth}
-  >{\centering\arraybackslash}p{0.144\textwidth}
-  >{\centering\arraybackslash}p{0.092\textwidth}
-  >{\centering\arraybackslash}p{0.114\textwidth}
-  >{\centering\arraybackslash}p{0.112\textwidth}
-  >{\centering\arraybackslash}p{0.118\textwidth}@{}}
+  >{\raggedright\arraybackslash}p{0.202\textwidth}
+  >{\centering\arraybackslash}p{0.117\textwidth}
+  >{\centering\arraybackslash}p{0.124\textwidth}
+  >{\centering\arraybackslash}p{0.133\textwidth}
+  >{\centering\arraybackslash}p{0.078\textwidth}
+  >{\centering\arraybackslash}p{0.088\textwidth}
+  >{\centering\arraybackslash}p{0.099\textwidth}
+  >{\centering\arraybackslash}p{0.100\textwidth}@{}}
 \toprule
- & \multicolumn{4}{c}{Capabilities} & \multicolumn{2}{c}{Deployment} \\
-\cmidrule(lr){2-5}\cmidrule(l){6-7}
-Mechanism & Reuse payload in later I/O & Kernel-managed buffer lifetime
+ & \multicolumn{5}{c}{Capabilities} & \multicolumn{2}{c}{Deployment} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-8}
+Mechanism & Reuse payload in later I/O & Flexible object boundaries & Kernel-managed buffer lifetime
   & Write access & Static page mapping & No driver integration & Hardware agnostic \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
+\multicolumn{8}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
 \msgzc, \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & N/A & \no & \yes & \yes & \yes & \yes \\
+  & N/A & N/A & \no & \yes & \yes & \yes & \yes \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & FIFO only & \yes & \no & N/A & \yes & \yes \\
+  & FIFO only & \no & \yes & \no & N/A & \yes & \yes \\
 \capabilityrowrule
 Direct I/O + fixed-buffer \sendzc~\cite{openapi,sendzcdoc}
-  & \yes & \no & \yes & \yes & \yes & \yes \\
+  & \yes & \yes & \no & \yes & \yes & \yes & \yes \\
 \capabilityrowrule
 File + \sendfile~\cite{sendfileapi}
-  & \yes & \yes & \no & N/A & \yes & \yes \\
+  & \yes & \yes & \yes & \no & N/A & \yes & \yes \\
 \capabilityrowrule
 sockmap~\cite{sockmap}
-  & \no & N/A & \no & N/A & \yes & \yes \\
+  & \no & N/A & N/A & \no & N/A & \yes & \yes \\
 \capabilityrowrule
 TCP receive mapping~\cite{tcpmmap}
-  & \yes & \yes & \no & \no & \yes & Conditional \\
+  & \yes & \no & \yes & \no & \no & \yes & Conditional \\
 \capabilityrowrule
 \recvzc (host buffers)~\cite{zcrx,zcrxreg}
-  & \yes & \no & \yes & \yes & \no & \no \\
+  & \yes & \no & \no & \yes & \yes & \no & \no \\
 \capabilityrowrule
 devmem TCP~\cite{devmem}
-  & \yes & \no & \yes & Conditional & \no & \no \\
+  & \yes & \no & \no & \yes & Conditional & \no & \no \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
+\multicolumn{8}{@{}l}{\emph{Prior research systems}} \\
 PASTE~\cite{paste} (Netmap-based)
-  & \yes & \no & \yes & \yes & \no & \yes \\
+  & \yes & \no & \no & \yes & \yes & \no & \yes \\
 \capabilityrowrule
 IO-Lite~\cite{iolite}
-  & \yes & \yes & \yes & Cached & \no & \no \\
+  & \yes & \yes & \yes & \yes & Cached & \no & \no \\
 \capabilityrowrule
 nicmem~\cite{nicmem}
-  & \yes & \no & \yes & \yes & \no & \no \\
+  & \yes & Copy-in & \no & \yes & \yes & \no & \no \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{\sys object design}} \\
+\multicolumn{8}{@{}l}{\emph{\sys object design}} \\
 \textbf{Named mode}
-  & \yes & \yes & \no & N/A & \yes & \yes \\
+  & \yes & \yes & \yes & \no & N/A & \yes & \yes \\
 \capabilityrowrule
 \textbf{Mapped mode}
-  & \yes & \yes & \yes & \yes & \no & \yes \\
+  & \yes & \yes & \yes & \yes & \yes & \no & \yes \\
 \bottomrule
 \end{tabular}
-\caption{Payload reuse and buffer management in Linux interfaces, prior
-systems, and the \sys object design. The last two columns give driver and
-hardware requirements. \yes{} = yes, \no{} = no, N/A = not applicable.
-Section~\ref{sec:background:criteria} explains the qualified entries.}
+\caption{How Linux interfaces, prior systems, and \sys represent and reuse
+I/O payload. The last two columns give driver and hardware requirements.
+\yes{} = yes, \no{} = no, N/A = not applicable. Qualified entries are
+explained in \S\ref{sec:background:criteria}.}
 \label{tab:capabilities}
 \end{table*}
