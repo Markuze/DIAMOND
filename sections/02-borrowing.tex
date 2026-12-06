@@ -25,62 +25,51 @@ The index entry and the buffer therefore have distinct lifetimes.
 \subsection{Comparison criteria}
 \label{sec:background:criteria}
 
-Table~\ref{tab:capabilities} starts with the store's decision on a cache
-fill. Can it \emph{reuse payload in later I/O}? An object handle, a file
-range, and nicmem's cached copy all let the store select a value for a
-later reply. A pipe permits only first-in, first-out reuse because
-both \splice and \code{tee} start at the front of the pipe. A send-only
-call takes a buffer the application already holds, and sockmap redirects
-data without giving the store a reference.
+Table~\ref{tab:capabilities} first asks whether the store can \emph{reuse
+payload in later I/O}. A file range, a cached NIC buffer, or a \sys
+handle lets it select a value for a later reply. With \splice and
+\code{tee}, only the front of the pipe is available. Send-only calls
+accept existing buffers, and sockmap exposes no value to retain.
 
-\emph{Flexible object boundaries} asks whether the store can name the
-exact bytes of a value with one reusable reference, even when the value
-crosses a page or packet boundary. Suppose a \code{SET} value spans
-three TCP segments. PASTE's netmap-based interface exposes each in-order
-segment in a separate receive slot, so the store tracks three buffers
-for one value~\cite{paste}. In either \sys mode, the store supplies the
-value's length and gets one handle for all three pieces. IO-Lite can
-also join slices from several buffers into one aggregate~\cite{iolite}.
+With \emph{flexible object boundaries}, one reference names the exact
+bytes of a value across pages or packets. Suppose a \code{SET} value
+spans three TCP segments. PASTE's netmap-based TCP interface exposes one
+slot per in-order segment, so the store tracks three buffers~\cite{paste}.
+In either \sys mode, the store supplies the value's length and gets one
+handle for later \code{GET}s. IO-Lite also joins buffer slices into one
+aggregate~\cite{iolite}.
 
-A file offset and length can name a value across pages, as can a range
-within an aligned direct read. TCP receive mapping lets the store select
-bytes within a mapped run, but a partial payload page can interrupt
-that run~\cite{tcpmmap}. With \recvzc and devmem TCP, the store must
-track each fragment of a value~\cite{zcrx,devmem}. In nicmem's nmKVS
-cache, \emph{Copy-in} means the store first copies the value into a NIC
-buffer~\cite{nicmem}.
+File ranges and subranges of an aligned direct read can span pages.
+TCP receive mapping can map several pages together, but a partial payload
+page can interrupt the range~\cite{tcpmmap}. \recvzc and devmem TCP expose
+separate fragments~\cite{zcrx,devmem}. In nicmem, \emph{Copy-in} denotes
+nmKVS's initial copy into a per-value NIC buffer~\cite{nicmem}.
 
-\emph{Kernel-managed buffer lifetime} asks who reclaims the pages after
-the store evicts a value. In PASTE, the store puts spares in the receive
-ring when it keeps the value and returns the retained buffers to the pool
-after their last use~\cite{paste}. In \sys, an unprivileged store can send
-the value by handle in named mode. A privileged store can also edit it
-in mapped mode before serving it. In both modes the store can release
-the handle on eviction while TCP retains the pages it needs for replies
-in flight. The kernel recycles those pages after their last use.
+With \emph{kernel-managed buffer lifetime}, the store can release its
+reference on eviction while TCP still uses the pages. In either \sys
+mode, the kernel recycles the pages after their last use. In
+PASTE, the store supplies spares for the slots it retains and later returns
+the buffers to the pool~\cite{paste}.
 
 \emph{Write access} asks whether an application can modify the payload
 in place in a supported configuration. The application must preserve
 bytes still in use by I/O. IO-Lite permits writes only to an exclusively
 held buffer. For devmem TCP, the buffer provider must expose a writable
-CPU mapping. A named \sys handle permits checked reads, while a mapped
-area also permits writes.
+CPU mapping. In \sys, an unprivileged store can read by handle, and a
+privileged mapper can also edit the value in place.
 
-\emph{Static page mapping} asks whether successive transfers use payload
-pages already mapped into the application. A zero-copy send uses the
-sender's existing mapping even when it pins the pages for each send.
-In \sys, mapped mode reuses one mapping across objects. Named mode
-is N/A because the application never maps the payload. TCP receive mapping
-installs new pages as data arrives~\cite{tcpmmap}. IO-Lite is
-\emph{Cached} because it installs mappings on first transfer and reuses
-them when possible~\cite{iolite}. For devmem TCP, a persistent CPU
-mapping is available only if the buffer provider supports it~\cite{devmem}.
+\emph{Static page mapping} means successive transfers use pages already
+mapped into the application. A zero-copy send uses the sender's mapping
+even if it pins pages per send. \sys mapped mode reuses one mapping
+across objects. Named mode never maps payload. TCP receive mapping
+installs pages as data arrives~\cite{tcpmmap}. IO-Lite caches mappings
+after first use~\cite{iolite}. A persistent devmem TCP mapping depends on
+the buffer provider~\cite{devmem}.
 
-\emph{No driver integration} means the path uses the driver's standard
-I/O operations. A path that needs a dedicated driver feature depends on
-integration even when the feature already ships in Linux. Named receive
-in \sys works with the stock driver. Mapped receive requires the driver
-to supply buffers from the dedicated area.
+\emph{No driver integration} means standard driver operations suffice.
+A dedicated feature counts as integration even if it ships in Linux.
+Named receive works with the stock driver. Mapped receive needs the
+driver to supply buffers from the dedicated area.
 
 A path is \emph{hardware agnostic} if it can move payload on ordinary
 devices. For network receive, this includes NICs that write packets into
