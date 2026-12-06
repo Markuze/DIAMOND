@@ -7,7 +7,7 @@ With the conventional socket interface, every byte that a service receives or se
 Often, this copy dominates the cost of the I/O it serves. For example, in Google's production services~\cite{msgzcnetdev}, a single TCP stream was shown to spend 79\% of its cycles in the kernel routine that copies the payload. Avoiding this single copy on the sender side improved application performance: a machine-learning workload finished 7.5\% sooner, and a content-delivery system served 5\% more queries at its peak.
 
 That cost is especially hard to justify when an application does not need to
-access the payload. For example, consider a key-value store that reads a request's key but stores and returns the value unchanged. For every GET operation, conventional I/O still copies the same value back into the kernel per reply ~\cite{cai21,libra}. This makes the store a \emph{data mover}, acting on metadata while carrying the value between storage and clients~\cite{nicmem}.
+access the payload. For example, consider \reviewold{a} \reviewnew{an in-memory} key-value store that reads a request's key but stores and returns the value unchanged. For every GET operation, conventional I/O still copies the same value back into the kernel per reply ~\cite{cai21,libra}. This makes the store a \emph{data mover}, acting on metadata while carrying the value between \reviewold{storage} \reviewnew{memory} and clients~\cite{nicmem}.
 
 A common way to avoid these copies is to \emph{borrow} memory from
 the application. For a zero-copy send, the kernel transmits from

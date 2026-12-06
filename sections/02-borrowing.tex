@@ -10,11 +10,14 @@ drivers, and hardware. These tradeoffs provide the context for \sys's
 design.
 
 The key-value store in our example receives a new value when a client
-issues a \code{SET}. A \code{GET} can also bring a value into memory:
+issues a \code{SET}. \reviewold{A \code{GET} can also bring a value into memory:
 when the requested value is absent from the cache, the store reads it
-from storage. The store's index maps each key to a reference to its
-value, e.g., a pointer or a handle. Later \code{GET}s use this
-reference to find the buffer holding the value.
+from storage.} The store's index maps each key to a reference to its
+value, e.g., a pointer or a handle. \reviewold{Later \code{GET}s use this
+reference to find the buffer holding the value.}
+\reviewnew{On a \code{GET} cache hit, the store uses this reference to
+find the value's buffer and send the value to the client. On a cache
+miss, the store reports that the key is absent.}
 
 For a zero-copy reply, the kernel sends those bytes directly from the
 buffer. Removing the value from the cache deletes the index entry, but
@@ -269,7 +272,7 @@ order~\cite{spliceapi}. IO-Lite shared immutable buffers across I/O
 paths, and PASTE retained received values for later replies in a
 key-value store~\cite{iolite,paste}.
 
-The store can also read a value directly from storage into an aligned
+\reviewold{The store} \reviewnew{A storage-backed variant of the store} can also read a value directly from storage into an aligned
 application buffer and send it from there on later
 hits~\cite{openapi,sendzcdoc}. Registering the buffer pool amortizes
 pinning across requests, but its pages remain pinned even while entries

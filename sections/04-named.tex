@@ -19,7 +19,7 @@ and forward the object to one recipient. The datagram send consumes its
 handle on transfer. The interface has no operation to duplicate the
 handle for a second send.
 
-On a cache miss, an aligned block read supplies a handle once the entire
+On a cache miss\reviewnew{ in a storage-backed variant}, an aligned block read supplies a handle once the entire
 range is ready. To write a cached record back, the server submits the whole
 object if its length and layout meet the device's requirements.
 
