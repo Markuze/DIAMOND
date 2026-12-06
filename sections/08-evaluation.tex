@@ -1,10 +1,12 @@
 % Written for the figure set of macro_eval/paper_figures.md, on the owner's layout of
 % 2026-12-06: the mechanisms at MTU 9000 (TCP, round trips, UDP), the applications at MTU 1500
 % (the store, the store with a flash tier on a RAM disk, the balancer). No tables.
-% One frozen build. The mechanisms are the ten-hour collection (eval_results/micro_9k/ in the
-% zc_proxy repository): the median of three runs of 15 s, over three NICs. The applications are
-% the median of ten runs. Every number is a row of the repository's CLAIMS.md (B11 to B13, B17 to
-% B20, B30, B34 to B50); the row is named in a comment at its paragraph.
+% The mechanisms are the ten-hour collection (eval_results/micro_9k/ in the zc_proxy
+% repository), on the frozen build: the median of three runs of 15 s, over three NICs. TCP send
+% is the table pushed on 2026-12-06 (zc_proxy 409b74a, 59dc96c): a later build, four NICs, runs
+% of 3 s, one a cell up to 4 KiB and three at 16 and 64 KiB. The applications are the median of
+% ten runs on the frozen build. Every number is a row of the repository's CLAIMS.md (B11 to B13,
+% B17 to B20, B30, B34 to B51); the row is named in a comment at its paragraph.
 % A red marker is a cell that has no number yet.
 %
 % A figure is taken from eval/<name>.pdf when that file exists, and is a labelled box otherwise.
@@ -48,13 +50,16 @@ DPDK.
 virtual machines: 48 vCPUs, 96\,GB of memory and 80\,Gb/s of I/O in each
 direction. Their network devices offer neither header splitting nor
 per-application flow steering. The hosts run Ubuntu 26.04 and a kernel
-built from net-next, and every path, ours and the existing ones, runs
-on that one build. The mechanisms are measured at an MTU of 9000 bytes,
-where every path carries more than it does at 1500, over three NICs and
-to several peers, in three full-speed runs of 15 seconds. The
-applications run at the default MTU of 1500 bytes, which their clients
-use, in ten full-speed runs. A point is the median of its runs, and a
-bar is their standard deviation.
+built from net-next, and within an experiment every path, ours and the
+existing ones, runs on one build. The mechanisms are measured at an MTU
+of 9000 bytes, where every path carries more than it does at 1500, to
+several peers. TCP send runs over four NICs, in one to three full-speed
+runs of 3 seconds; the other mechanisms run over three NICs, in three
+runs of 15 seconds.
+\todomi{receive and forwarding on the send's build and four NICs}
+The applications run at the default MTU of 1500 bytes, which their
+clients use, in ten full-speed runs. A point is the median of its runs,
+and a bar is their standard deviation.
 
 \paragraph{Baselines.} We compare against the best that Linux offers in
 each direction. Send: copying, \msgzc, and \sendzc with a buffer pinned
@@ -85,10 +90,11 @@ load balancer.
 \begin{figure*}[t]
 \centering
 \evalasset{figure-1-tcp-9k}{\textwidth}{9.5cm}
-\caption{TCP send, receive and forwarding by message size at MTU 9000,
-over three NICs: one worker in the two upper rows, eight in the two
-lower. Rate rows: the Gbit/s the workers carry; the dashed line is what
-\code{iperf3} carries on the path. Ratio rows: the host CPU per
+\caption{TCP send, receive and forwarding by message size at MTU 9000:
+one worker in the two upper rows, eight in the two lower. Send runs over
+four NICs, receive and forwarding over three. Rate rows: the Gbit/s the
+workers carry; the dashed line in the receive panels is what
+\code{iperf3} carries on that path. Ratio rows: the host CPU per
 delivered GB of named and of mapped as a ratio to the best existing
 mechanism at that size, with its value; the dashed line is one. Named is
 blue with circles and mapped is vermillion with squares. The existing
@@ -96,60 +102,61 @@ zero-copy mechanisms have open marks, and the black dash-dotted line is
 the cheaper copying mode. Thin lines are the paths that take the stream
 and do no work per message; under 16\KiB the ratio is to the cheapest
 path that takes a message. Gray lines are controls: raw receive slots,
-and a relay that sends mapped memory with \sendzc. A line with no bars
+and a relay that sends mapped memory with \sendzc. A point with no bar
 is one run.}
 \label{fig:tcp}
 \end{figure*}
 
-% CLAIMS.md B41 (send), B42 (receive), B43 (forward), B44 (the two modes).
+% CLAIMS.md B51 (send), B42 (receive), B43 (forward), B44 (the two modes).
 \paragraph{TCP by message size.} Figure~\ref{fig:tcp} sweeps the message
 size from 64\,B to 64\KiB in each direction. The workers send to,
-receive from and forward between several peers over three NICs. One
-worker serves six connections and is the limit on most paths, so its
-panels show how much one thread moves. Eight workers reach the same rate
-on every path from 4\KiB, so their panels show what a delivered GB then
-costs.
+receive from and forward between several peers. One worker is the limit
+on most paths, so its panels show how much one thread moves. Eight
+workers reach the path's rate on every mechanism from 4\KiB, so their
+panels show what a delivered GB then costs.
 
 \emph{One worker: more bytes.} A worker that does not copy has CPU left
 to move more. Receiving objects, one worker takes 40 to 46\,Gbit/s from
-4\KiB, where the copying receive takes 21 to 31. Sending objects of
-16\KiB, it carries 41\,Gbit/s, against 25 to 26 copying and 36 with
-\sendzc from a registered buffer. Forwarding at 16 and 64\KiB, it
+4\KiB, where the copying receive takes 21 to 31. Sending objects, it
+carries 34\,Gbit/s at 16\KiB and 67 at 64\KiB, where the copying
+senders and \sendzc from a registered buffer carry 22 to 23 and 39 to
+42. Forwarding at 16 and 64\KiB, it
 carries 30 to 33\,Gbit/s, which is what \splice carries, against 14 for
 the copying relay and 17 to 22 for the \sendzc relay.
 
 \emph{Small messages: the work per message.} Up to 1\KiB the stack's
 work per message is the cost, and a few hundred bytes cost less to copy
-than to reference. Receive is ahead even there, because one call returns
+than to reference. An object send therefore copies a payload of up to
+256\,B into the packet. Up to 1\KiB named and mapped cost 0.93 to 1.00
+of the cheapest existing sender on one worker and 0.53 to 0.84 on
+eight. That sender copies: \sendzc from a registered buffer costs 1.02
+to 1.18 of it. Receive is ahead as well, because one call returns
 a vector of messages on the pages they arrived on. Named and mapped are
 the cheapest receivers at every size: up to 4\KiB they cost 0.48 to 0.68
 of the copying receive on one worker and 0.50 to 0.93 on eight. Up to
 4\KiB a relay built on that receive costs 0.84 to 0.94 of the cheapest
 existing relay that takes a message on one worker. On eight it costs
-0.88 to 1.18 from 256\,B, and 1.32 to 1.39 at 64\,B. On send the copying sender is the
-cheapest, up to 1\KiB on one worker and up to 256\,B on eight: \sendzc
-from a registered buffer costs 1.05 to 1.15 of it, and named and mapped
-1.06 to 1.25. An application need not pay that. The ones below copy a
-payload this small, as they did before.
+0.88 to 1.18 from 256\,B, and 1.32 to 1.39 at 64\,B. An application
+need not pay that. The ones below copy a payload this small, as they
+did before.
 
 \emph{Large messages: least CPU.} As the message grows, the copy becomes
 most of the copying path's cost and the lines separate. On one worker at
-16 and 64\KiB, named and mapped cost 0.50 to 0.54 of the copying send,
+16 and 64\KiB, named and mapped cost 0.71 to 0.78 of the copying send,
 0.71 to 0.84 of the copying receive and 0.67 to 0.75 of the copying
-relay. They cost less than each existing zero-copy path but one: 0.63 to
-0.69 of \sendzc from a registered buffer, 0.42 to 0.58 of \msgzc, 0.64
+relay. They cost less than each existing zero-copy path but one: 0.69 to
+0.74 of \sendzc from a registered buffer, 0.55 to 0.59 of \msgzc, 0.64
 to 0.82 of the mapped receive, and 0.69 to 0.77 of \recvzc, which copies
 on this device. \splice is level, at 0.91 to 1.05; it moves the same
 pages through a pipe, one stream at a time. With eight workers every
-sender carries 42 to 44\,Gbit/s from 4\KiB, every receiver 45 and every
+sender carries 55 to 68\,Gbit/s from 4\KiB, every receiver 45 and every
 relay 30 to 37, and the cost is what differs. From 4\KiB named and
-mapped cost 0.33 to 0.46 of the copying send, 0.80 to 0.93 of the
-copying receive and 0.54 to 0.78 of the copying relay, and at 16 and
-64\KiB 0.99 to 1.07 of \splice. At those sizes the three senders that do
-not copy each fill the path with less than one core, where the copying
-sender uses 2.3. \sendzc from a registered buffer is the cheapest of the
-three, at 0.13 CPU-seconds per GB against 0.14 to 0.18. Ours need
-neither its pinned buffer nor its notification, because an object is
+mapped cost 0.35 to 0.47 of the copying send, which is the cheapest
+existing sender there, 0.80 to 0.93 of the copying receive and 0.54 to
+0.78 of the copying relay, and at 16 and 64\KiB 0.99 to 1.07 of
+\splice. At those sizes a named or a mapped sender fills its path with
+one core, where the copying senders use 2.5 to 3.5. An object send needs
+neither a pinned buffer nor a notification, because an object is
 already kernel memory.
 
 \emph{Two modes: one curve.} The named and the mapped lines lie on each
@@ -398,10 +405,9 @@ work.
 The results agree from the mechanisms to the applications. Where the
 copy is small, an application that lends copies it as before and costs
 what the copying program costs. Where it is large, named and mapped cost
-less than every copying path, and less than \msgzc and the mapped
-receive. They are comparable to \sendzc from a registered buffer, ahead
-of it on one worker and behind it on eight, without its pin or its
-notification. They are level with \splice without its pipe, and they
+less than every copying path, and less than \msgzc, \sendzc and the
+mapped receive, with neither the pin nor the notification of \sendzc.
+They are level with \splice without its pipe, and they
 are so on a device that offers the kernel no help. The two modes perform
 alike, so the choice between them is the choice of access:
 a handle for an application that moves bytes, the bytes themselves for
