@@ -195,11 +195,12 @@ produced it. Retention and payload access are N/A for send-only calls.
 With kernel-managed recycling, releasing a data reference is sufficient:
 the kernel tracks outstanding I/O, without application-managed receive-slot
 returns or reuse notifications. Byte-range isolation permits access to
-arbitrary retained ranges without exposing neighboring data on shared
+sub-page ranges without exposing neighboring data on shared
 pages. Writable access permits edits in place, while bytes used by I/O
 must remain unchanged. Hardware-independent receive needs neither NIC
 header splitting nor application-specific flow steering. The last
-column requires a common retained-data interface for TCP, UDP, and block I/O.
+column requires a common retained-data interface for zero-copy input
+acquisition and later I/O across TCP, UDP, and block I/O.
 \par\smallskip
 \textit{Qualifications.}
 \textsuperscript{a} Device-buffer access depends on the exporter; a CPU
