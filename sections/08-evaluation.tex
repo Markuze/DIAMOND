@@ -69,11 +69,11 @@ named and in mapped mode: Dragonfly~\cite{dragonfly}, a key-value store
 with a flash tier, and HAProxy~\cite{haproxy}, a load balancer. Each is
 compared with its stock build: the same program without our changes.
 The other programs run unmodified: memcached~\cite{memcached},
-Redis~\cite{redis} and Valkey~\cite{valkey} beside the store,
-NGINX~\cite{nginx} and FastClick~\cite{fastclick} beside the balancer.
-FastClick is a modular software router configured as a load balancer.
-It bypasses the kernel with DPDK~\cite{dpdk}, a set of user-space
-libraries and drivers that let an application poll the NIC itself.
+Redis~\cite{redis} and Valkey~\cite{valkey} beside the store, and
+FastClick~\cite{fastclick} beside the balancer. FastClick is a modular
+software router configured as a load balancer. It bypasses the kernel
+with DPDK~\cite{dpdk}, a set of user-space libraries and drivers that
+let an application poll the NIC itself.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
@@ -350,8 +350,8 @@ to 0.36\,GB for the stock tier.
 
 A proxy is the other common data mover. It reads a request's header and
 relays the body. We lend to HAProxy, in named and in mapped mode, and
-compare it with HAProxy copying, HAProxy with \splice, NGINX, and
-FastClick, a balancer that bypasses the kernel with DPDK. Clients hold
+compare it with HAProxy copying, HAProxy with \splice, and FastClick, a
+balancer that bypasses the kernel with DPDK. Clients hold
 512 connections, and 32 back ends serve them. \todomi{versions}
 
 \begin{figure}[tbp]
@@ -359,8 +359,8 @@ FastClick, a balancer that bypasses the kernel with DPDK. Clients hold
 \evalasset{figure-6-load-balancer}{\columnwidth}{6.2cm}
 \caption{The load balancer by reply size, on 14 workers. Top: goodput;
 the dashed line is the path's ceiling. Middle: host CPU per delivered
-GB. Bottom: the CPU of named and of mapped as a ratio to the cheapest of
-NGINX, HAProxy copying and HAProxy with \splice at that size.}
+GB. Bottom: the CPU of named and of mapped as a ratio to the cheaper of
+HAProxy copying and HAProxy with \splice at that size.}
 \label{fig:lb}
 \end{figure}
 
@@ -372,15 +372,14 @@ level, within 8\%. From 64\KiB every variant carries 37 to 40\,Gbit/s,
 under a ceiling of 41, and they differ in what a delivered GB costs.
 With lent buffers HAProxy costs 0.79 to 0.80 of its copying self at
 64\KiB, 0.64 to 0.70 at 256\KiB and 0.59 to 0.65 at 1\MiB. Against
-\splice, the best that HAProxy and NGINX have today, named costs 0.96 at
+\splice, the best that HAProxy has today, named costs 0.96 at
 64 and 256\KiB and 0.88 at 1\MiB, and mapped 0.96 to 1.06. FastClick
 bypasses the kernel and costs a quarter of any kernel balancer for small
 replies. From 64\KiB it carries 32 to 33\,Gbit/s where HAProxy with lent
 buffers carries 38 to 40, and at 1\MiB named costs 0.80 and mapped 0.88
 of its CPU per delivered GB. Unloaded, one request of 1\KiB at a time
 takes a median of 233\,$\mu$s through HAProxy with named buffers and 246
-with mapped ones, against 235 copying, 236 with \splice and 239 through
-NGINX.
+with mapped ones, against 235 copying and 236 with \splice.
 
 \begin{figure}[tbp]
 \centering
@@ -394,8 +393,8 @@ per delivered GB. Lines as in Figure~\ref{fig:lb}.}
 % CLAIMS.md B39.
 \paragraph{By workers.} Figure~\ref{fig:lb-workers} grows the balancer
 from 2 to 14 workers. On two workers HAProxy with lent buffers carries
-21\,Gbit/s against 12 for its copying self and 14 for NGINX, at 0.68 to
-0.71 of the copying cost per delivered GB. HAProxy with \splice carries
+21\,Gbit/s against 12 for its copying self, at 0.68 to 0.71 of the
+copying cost per delivered GB. HAProxy with \splice carries
 22 there, and lending costs 1.07 to 1.11 of it. From four workers
 lending costs less than \splice, 0.92 to 0.95 named and 0.95 to 0.99
 mapped, and on four workers the mapped mode carries 32\,Gbit/s against
