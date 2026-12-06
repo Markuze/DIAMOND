@@ -26,9 +26,11 @@ The index entry and the buffer therefore have distinct lifetimes.
 \label{sec:background:criteria}
 
 Table~\ref{tab:capabilities} starts with the store's decision on a cache
-fill. Can it \emph{keep payload for later I/O}? A checked object handle,
-a file range, and nicmem's cached copy all let the store name data it
-can use later. A send-only call supplies no input to retain.
+fill. Can it \emph{reuse payload in later I/O}? An object handle, a file
+range, and nicmem's cached copy all let the store select a value for a
+later reply. A pipe permits only first-in, first-out reuse because
+both \splice and \code{tee} start at the front of the pipe. A send-only
+call takes a buffer the application already holds.
 
 \emph{Kernel-managed buffer lifetime} asks whether the store can drop
 its reference on eviction and leave the kernel to reclaim the pages

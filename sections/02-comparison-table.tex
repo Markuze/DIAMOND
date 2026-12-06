@@ -21,7 +21,7 @@
 \toprule
  & \multicolumn{4}{c}{Capabilities} & \multicolumn{2}{c}{Deployment} \\
 \cmidrule(lr){2-5}\cmidrule(l){6-7}
-Mechanism & Keep payload for later I/O & Kernel-managed buffer lifetime
+Mechanism & Reuse payload in later I/O & Kernel-managed buffer lifetime
   & Write access & Flow-independent buffer selection & Hardware agnostic & No driver integration \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
@@ -38,7 +38,7 @@ TCP receive mapping~\cite{tcpmmap}
   & \yes & \yes & \no & \yes & Conditional & \yes \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & \yes & \yes & \no & \yes & \yes & \yes \\
+  & FIFO only & \yes & \no & \yes & \yes & \yes \\
 \capabilityrowrule
 Direct I/O + fixed-buffer \sendzc~\cite{openapi,sendzcdoc}
   & \yes & \no & \yes & N/A & \yes & \yes \\
