@@ -95,10 +95,10 @@ application is orange as well: it maps the pool, and reads and writes
 objects in place. The object layer and the drivers carry both colors
 because they handle buffers of both kinds.
 
-% Summary: CLAIMS.md B5 (1 - 0.45), B9, and B17 (1 - 0.51).
+% Summary: CLAIMS.md B43 (1 - 0.54), B49, and B17 (1 - 0.51).
 We evaluate both modes with TCP and UDP, a production key-value store,
 and a load balancer. For large TCP payloads, forwarding uses up to
-55\% less host CPU time per delivered byte than copying. Large UDP
+46\% less host CPU time per delivered byte than copying. Large UDP
 datagrams also reach higher forwarding rates at lower CPU cost per
 byte. The benefits extend to storage: serving 1\MiB values from flash
 uses 49\% less CPU per delivered byte than Dragonfly's stock flash
