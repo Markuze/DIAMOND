@@ -3,12 +3,12 @@
 \section{What Zero-Copy Interfaces Require}
 \label{sec:borrowing}
 
-What should the key-value server put in its index on a \code{SET}? A later
-\code{GET} needs a way to locate and send that value, perhaps long after the
-receiving socket has closed. Reusing the \emph{value} for another reply and
-reusing its \emph{memory} for new input are different operations.
-Table~\ref{tab:space} compares what each interface lets the server retain
-and who decides when the buffer can be refilled.
+For the key-value store in our example, a value can outlive the
+\code{SET} or block read that supplied it. Later \code{GET}s need a way
+to locate and send that value. Reusing it in another reply preserves
+the bytes; refilling its buffer overwrites them.
+Table~\ref{tab:space} compares how existing interfaces support access,
+retention, and buffer reuse.
 
 \begin{table*}[t]
 \centering
@@ -88,43 +88,57 @@ identifies the implemented paths.}
 \label{tab:space}
 \end{table*}
 
-\subsection{Protection, access and retention}
+\subsection{Access and protection}
 \label{sec:borrowing:services}
 \label{sec:borrowing:gap}
 
-A TCP value can start or end partway through a page. Even a complete UDP
-datagram can share a page with other data. A checked byte range can
-expose just the value. A mapping exposes whole pages. Linux's read-only
-TCP remapping therefore accepts suitably aligned, full payload pages~\cite{tcpmmap}.
-On Linux's device-backed \recvzc path, \iouring manages the
-registered buffers. The network stack treats their payload fragments as
-unreadable, so the NIC must place headers in kernel memory. Flow steering
-keeps unrelated traffic off the registered queue~\cite{zcrx}.
-In \sys the driver can use one kernel-owned area for multiple flows.
-The stack can read its pages and deliver each packet to its socket.
-Socket state and device descriptors stay outside the writable area.
+A value's boundaries need not coincide with page boundaries. A TCP
+value can begin or end partway through a page, while even a complete
+UDP datagram may share a page with other data. A checked read can return
+only the requested byte range. A mapping exposes whole pages, including
+bytes outside the value.
 
-A later \code{GET} also needs a way to locate one value among many. A
-file offset and length serve this purpose for \sendfile~\cite{sendfileapi}.
-A pipe can retain received bytes and \code{tee} can duplicate their
-references, but the pipe supplies those bytes in order~\cite{spliceapi}.
-PASTE's key-value store kept the received buffer itself as the value and
-sent from it again~\cite{paste}.
+Linux's read-only TCP mapping accepts only full, suitably aligned
+payload pages~\cite{tcpmmap}. In its hardware-assisted receive path,
+the stack treats registered payload buffers as unreadable. The device
+must therefore place packet headers in separate kernel memory, while
+flow steering keeps unrelated traffic off the registered
+queue~\cite{zcrx}.
 
-\subsection{Costs depend on the interface}
+\sys's kernel-owned buffers remain readable by the stack, which
+identifies packet destinations after arrival. Named mode checks byte
+ranges and leaves the pages unmapped. Mapped mode exposes a dedicated
+I/O area with kernel control state kept outside it. The mapping also
+exposes other services' payload in that area, so it requires
+administrative privilege. Mapped receive requires driver
+integration, but neither hardware header splitting nor flow steering.
+
+\subsection{Retaining data and reusing buffers}
 \label{sec:borrowing:costs}
 
-\paragraph{Keeping values resident.} A cache backed by a block device can
-read an aligned range directly into a registered application buffer and
-send from it on later hits~\cite{openapi,sendzcdoc}. Registration amortizes
-the cost of pinning across requests but keeps the pool pinned even when
-some entries are idle. Default \sendzc and \msgzc pin pages on each send
-that uses their zero-copy path~\cite{msgzerocopy,sendzcdoc}.
+Retaining data for later I/O is already possible. A file offset and
+length identify file-backed data for repeated \sendfile
+operations~\cite{sendfileapi}. Pipes retain bytes, and \code{tee} can
+duplicate their references, although access follows pipe
+order~\cite{spliceapi}. IO-Lite shared immutable buffers across I/O
+paths, and PASTE retained received values for later replies in a
+key-value store~\cite{iolite,paste}.
 
-\paragraph{Making room for new input.} Several \code{GET}s can send from
-one unchanged buffer concurrently. Before the cache refills that buffer,
-it must account for every send that still uses the bytes. Reuse notifications
-can be batched~\cite{msgzerocopy,sendzcdoc}. Caching a value in its
-receive slot leaves one fewer slot available for the next
-arrival~\cite{zcrx}. Section~\ref{sec:lending}
-traces how \sys tracks these uses when the index holds an object handle.
+The store can also read a value directly from storage into an aligned
+application buffer and send it from there on later
+hits~\cite{openapi,sendzcdoc}. Registering the buffer pool amortizes
+pinning across requests, but its pages remain pinned even while entries
+are idle. By comparison, default \sendzc and \msgzc pin pages for each
+send that uses their zero-copy path~\cite{msgzerocopy,sendzcdoc}.
+
+Several \code{GET}s can send from one unchanged application buffer
+concurrently. Before refilling it, however, the store must account for
+every device operation and send still using those bytes. Zero-copy send
+interfaces report when the memory can be reused, and these notifications
+can be batched~\cite{msgzerocopy,sendzcdoc}. Retaining a value in its
+receive slot also reduces capacity for new arrivals~\cite{zcrx}.
+
+In \sys, the kernel tracks outstanding uses and controls page
+reclamation. A mapped application must still preserve bytes used by I/O.
+Section~\ref{sec:lending} explains the separate handle, operation, and
+page lifetimes behind both modes.
