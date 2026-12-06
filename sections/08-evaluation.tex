@@ -33,13 +33,13 @@ forwarding by message size, on one worker and on eight, in named and in
 mapped mode, against copying and each of Linux's zero-copy paths, then
 round trips under load and UDP. They run with jumbo frames, where each
 path carries the most and the cost of a copy shows. Macrobenchmarks
-place lending in two data
-movers at the default MTU. A key-value store (\S\ref{sec:eval:store}),
-Dragonfly, is compared with its stock build and with memcached, Redis
-and Valkey, by value size, by share of sets and with a flash tier. A
-load balancer (\S\ref{sec:eval:lb}), HAProxy, is compared with its
-copying and \splice modes, NGINX and FastClick, by reply size and by
-number of workers.
+place lending in two data movers at the default MTU, and compare each
+with the same program without our changes. A key-value store
+(\S\ref{sec:eval:store}), Dragonfly, is measured by value size, by
+share of sets and with a flash tier. A load balancer
+(\S\ref{sec:eval:lb}), HAProxy, is measured by reply size and by number
+of workers. The best-known programs of each kind run beside them,
+unmodified.
 
 \subsection{Setup}
 \label{sec:eval:method}
@@ -67,13 +67,13 @@ register, so it runs without a device and copies every byte.
 \paragraph{Applications.} We modified two data movers to lend, each in
 named and in mapped mode: Dragonfly~\cite{dragonfly}, a key-value store
 with a flash tier, and HAProxy~\cite{haproxy}, a load balancer. Each is
-compared with its stock build and with its peers: the store with
-memcached~\cite{memcached}, Redis~\cite{redis} and Valkey~\cite{valkey},
-the balancer with NGINX~\cite{nginx}. The balancer is also compared
-with FastClick~\cite{fastclick}, a modular software router configured as
-a load balancer. FastClick bypasses the kernel with DPDK~\cite{dpdk}, a
-set of user-space libraries and drivers that let an application poll
-the NIC itself.
+compared with its stock build: the same program without our changes.
+The other programs run unmodified: memcached~\cite{memcached},
+Redis~\cite{redis} and Valkey~\cite{valkey} beside the store,
+NGINX~\cite{nginx} and FastClick~\cite{fastclick} beside the balancer.
+FastClick is a modular software router configured as a load balancer.
+It bypasses the kernel with DPDK~\cite{dpdk}, a set of user-space
+libraries and drivers that let an application poll the NIC itself.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
