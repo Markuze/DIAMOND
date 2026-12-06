@@ -32,10 +32,13 @@ copy. Send-only interfaces are N/A for retaining input. With
 tracks remaining users. Otherwise the application manages its buffer
 or returns it to a pool.
 
-\emph{Payload access} distinguishes application-supplied memory
-(\emph{Owned}), a direct mapping (\emph{Mapped}), and access through a
-descriptor or object name (\emph{Handle}). A handle grants access
-through the listed interface without exposing the backing memory.
+\emph{Zero copy} identifies the operation that can avoid copying eligible
+payload bytes. \emph{Send}, \emph{Receive}, and \emph{Both} describe the
+socket paths compared here. For example, nicmem copies a hot value into
+NIC memory once and sends later replies from that copy. \emph{Forward}
+covers transfers through a pipe or between sockets. \emph{Read + send}
+means a direct storage read fills the buffer used for a later send.
+
 For devmem TCP, the memory \emph{Provider} determines CPU access and
 writability. \emph{In-place edits} require the application to preserve
 bytes still used by I/O. IO-Lite permits edits only with

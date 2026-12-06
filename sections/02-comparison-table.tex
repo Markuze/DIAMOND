@@ -19,50 +19,50 @@
   >{\centering\arraybackslash}p{0.15\textwidth}
   >{\centering\arraybackslash}p{0.14\textwidth}@{}}
 \toprule
-Mechanism & Retain data & Kernel recycles & Payload access
+Mechanism & Retain data & Kernel recycles & Zero copy
   & In-place edits & NIC requirement & Driver integration \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
 \msgzc, \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & N/A & \no & Owned & \yes & Ordinary & None \\
+  & N/A & \no & Send & \yes & Ordinary & None \\
 \capabilityrowrule
 \recvzc (host buffers)~\cite{zcrx,zcrxreg}
-  & \yes & \no & Owned & \yes & Split + steer & Required \\
+  & \yes & \no & Receive & \yes & Split + steer & Required \\
 \capabilityrowrule
 devmem TCP~\cite{devmem}
-  & \yes & \no & Provider & Provider & Split + steer & Required \\
+  & \yes & \no & Receive & Provider & Split + steer & Required \\
 \capabilityrowrule
 TCP receive mapping~\cite{tcpmmap}
-  & \yes & \yes & Mapped & \no & Page layout & None \\
+  & \yes & \yes & Receive & \no & Page layout & None \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & \yes & \yes & Handle & \no & Ordinary & None \\
+  & \yes & \yes & Forward & \no & Ordinary & None \\
 \capabilityrowrule
 Direct I/O + fixed-buffer \sendzc~\cite{openapi,sendzcdoc}
-  & \yes & \no & Owned & \yes & Ordinary & None \\
+  & \yes & \no & Read + send & \yes & Ordinary & None \\
 \capabilityrowrule
 File + \sendfile~\cite{sendfileapi}
-  & \yes & \yes & Handle & \no & Ordinary & None \\
+  & \yes & \yes & Send & \no & Ordinary & None \\
 \capabilityrowrule
 sockmap~\cite{sockmap}
-  & \no & N/A & N/A & N/A & Ordinary & None \\
+  & \no & N/A & Forward & N/A & Ordinary & None \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
 IO-Lite~\cite{iolite}
-  & \yes & \yes & Mapped & Exclusive & Ordinary & Required \\
+  & \yes & \yes & Both & Exclusive & Ordinary & Required \\
 \capabilityrowrule
 PASTE~\cite{paste}
-  & \yes & \no & Mapped & \yes & Ordinary & Required \\
+  & \yes & \no & Both & \yes & Ordinary & Required \\
 \capabilityrowrule
 nicmem~\cite{nicmem}
-  & \yes & \no & Mapped & \yes & NIC memory & Required \\
+  & \yes & \no & Send & \yes & NIC memory & Required \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{\sys object design}} \\
 \textbf{Named mode}
-  & \yes & \yes & Handle & \no & \textbf{Ordinary} & \textbf{None} \\
+  & \yes & \yes & Both & \no & \textbf{Ordinary} & \textbf{None} \\
 \capabilityrowrule
 \textbf{Mapped mode}
-  & \yes & \yes & Mapped & \yes & \textbf{Ordinary} & \textbf{Required} \\
+  & \yes & \yes & Both & \yes & \textbf{Ordinary} & \textbf{Required} \\
 \bottomrule
 \end{tabular}
 \caption{Retention, access, and deployment requirements.
