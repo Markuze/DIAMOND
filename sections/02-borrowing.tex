@@ -21,9 +21,8 @@ buffer. Removing the value from the cache deletes the index entry, but
 the kernel may still be using the buffer for a reply already in
 progress. The buffer must remain valid, and its bytes unchanged, while
 any reply still needs them. The index entry and the buffer therefore
-have distinct lifetimes. Table~\ref{tab:space} compares how each
-interface retains data and determines when its memory can be reused.
-
+have distinct lifetimes. 
+Table~\ref{tab:space} compares existing zero-copy approaches with DIAMOND’s named and mapped modes. %It summarizes how applications access and retain data, who controls buffer reuse, and what hardware and software support each approach requires.
 \begin{table*}[t]
 \centering
 \footnotesize
