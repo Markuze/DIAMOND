@@ -11,63 +11,64 @@
 \setlength{\dashlinegap}{2pt}
 \newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
 \begin{tabular}{@{}
-  >{\raggedright\arraybackslash}p{0.22\textwidth}
-  >{\centering\arraybackslash}p{0.095\textwidth}
-  >{\centering\arraybackslash}p{0.10\textwidth}
+  >{\raggedright\arraybackslash}p{0.245\textwidth}
+  >{\centering\arraybackslash}p{0.145\textwidth}
+  >{\centering\arraybackslash}p{0.165\textwidth}
   >{\centering\arraybackslash}p{0.12\textwidth}
-  >{\centering\arraybackslash}p{0.11\textwidth}
-  >{\centering\arraybackslash}p{0.15\textwidth}
-  >{\centering\arraybackslash}p{0.14\textwidth}@{}}
+  >{\centering\arraybackslash}p{0.14\textwidth}
+  >{\centering\arraybackslash}p{0.13\textwidth}@{}}
 \toprule
-Mechanism & Retain data & Kernel recycles & Zero copy
-  & In-place edits & NIC requirement & Driver integration \\
+ & \multicolumn{3}{c}{Capabilities} & \multicolumn{2}{c}{Deployment} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+Mechanism & Keep payload for later I/O & Kernel-managed buffer lifetime
+  & Write access & Hardware agnostic & No driver integration \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
+\multicolumn{6}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
 \msgzc, \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & N/A & \no & Send & \yes & Ordinary & None \\
+  & N/A & \no & \yes & \yes & \yes \\
 \capabilityrowrule
 \recvzc (host buffers)~\cite{zcrx,zcrxreg}
-  & \yes & \no & Receive & \yes & Split + steer & Required \\
+  & \yes & \no & \yes & \no & \no \\
 \capabilityrowrule
 devmem TCP~\cite{devmem}
-  & \yes & \no & Receive & Provider & Split + steer & Required \\
+  & \yes & \no & \yes & \no & \no \\
 \capabilityrowrule
 TCP receive mapping~\cite{tcpmmap}
-  & \yes & \yes & Receive & \no & Page layout & None \\
+  & \yes & \yes & \no & Conditional & \yes \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & \yes & \yes & Forward & \no & Ordinary & None \\
+  & \yes & \yes & \no & \yes & \yes \\
 \capabilityrowrule
 Direct I/O + fixed-buffer \sendzc~\cite{openapi,sendzcdoc}
-  & \yes & \no & Read + send & \yes & Ordinary & None \\
+  & \yes & \no & \yes & \yes & \yes \\
 \capabilityrowrule
 File + \sendfile~\cite{sendfileapi}
-  & \yes & \yes & Send & \no & Ordinary & None \\
+  & \yes & \yes & \no & \yes & \yes \\
 \capabilityrowrule
 sockmap~\cite{sockmap}
-  & \no & N/A & Forward & N/A & Ordinary & None \\
+  & \no & N/A & \no & \yes & \yes \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
+\multicolumn{6}{@{}l}{\emph{Prior research systems}} \\
 IO-Lite~\cite{iolite}
-  & \yes & \yes & Both & Exclusive & Ordinary & Required \\
+  & \yes & \yes & \yes & \yes & \no \\
 \capabilityrowrule
 PASTE~\cite{paste}
-  & \yes & \no & Both & \yes & Ordinary & Required \\
+  & \yes & \no & \yes & \yes & \no \\
 \capabilityrowrule
 nicmem~\cite{nicmem}
-  & \yes & \no & Send & \yes & NIC memory & Required \\
+  & \yes & \no & \yes & \no & \no \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{\sys object design}} \\
+\multicolumn{6}{@{}l}{\emph{\sys object design}} \\
 \textbf{Named mode}
-  & \yes & \yes & Both & \no & \textbf{Ordinary} & \textbf{None} \\
+  & \yes & \yes & \no & \yes & \yes \\
 \capabilityrowrule
 \textbf{Mapped mode}
-  & \yes & \yes & Both & \yes & \textbf{Ordinary} & \textbf{Required} \\
+  & \yes & \yes & \yes & \yes & \no \\
 \bottomrule
 \end{tabular}
-\caption{Retention, access, and deployment requirements.
-\yes{} denotes support and \no{} its absence. Section~\ref{sec:background:criteria}
-explains the categories and qualifications. The \sys rows describe the
-object design.}
+\caption{Buffer capabilities and portability.
+\yes{} marks an available capability, \no{} its absence, and N/A an inapplicable question.
+Section~\ref{sec:background:criteria} defines the columns.
+The \sys rows describe the object design.}
 \label{tab:capabilities}
 \end{table*}

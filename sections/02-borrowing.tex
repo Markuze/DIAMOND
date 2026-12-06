@@ -25,38 +25,38 @@ The index entry and the buffer therefore have distinct lifetimes.
 \subsection{Comparison criteria}
 \label{sec:background:criteria}
 
-Table~\ref{tab:capabilities} first asks whether the store can retain data
-for later I/O. This includes file data and nicmem's separate cached
-copy. Send-only interfaces are N/A for retaining input. With
-\emph{kernel recycling}, the store drops its reference and the kernel
-tracks remaining users. Otherwise the application manages its buffer
-or returns it to a pool.
+Table~\ref{tab:capabilities} starts with the store's decision on a cache
+fill. Can it \emph{keep payload for later I/O}? A checked object handle,
+a file range, and nicmem's cached copy all let the store name data it
+can use later. A send-only call supplies no input to retain.
+\emph{Kernel-managed buffer lifetime} asks who controls reuse after
+eviction. If the store can drop its reference and leave the kernel to
+track outstanding users and reclaim the backing memory, the answer
+is yes. If the store must return a receive slot or establish when it can
+refill its own buffer, the answer is no. Sockmap gives the application
+no payload reference to release.
 
-\emph{Zero copy} identifies the operation that can avoid copying eligible
-payload bytes. \emph{Send}, \emph{Receive}, and \emph{Both} describe the
-socket paths compared here. For example, nicmem copies a hot value into
-NIC memory once and sends later replies from that copy. \emph{Forward}
-covers transfers through a pipe or between sockets. \emph{Read + send}
-means a direct storage read fills the buffer used for a later send.
+\emph{Write access} asks whether an application can modify the payload
+in place in a supported configuration. The application must preserve
+bytes still in use by I/O. IO-Lite permits writes only to an exclusively
+held buffer. For devmem TCP, the buffer provider must expose a writable
+CPU mapping. A named \sys handle permits checked reads, while a mapped
+area also permits writes.
 
-For devmem TCP, the memory \emph{Provider} determines CPU access and
-writability. \emph{In-place edits} require the application to preserve
-bytes still used by I/O. IO-Lite permits edits only with
-\emph{Exclusive} ownership. N/A elsewhere means that the interface
-provides no application payload reference.
+A path is \emph{hardware agnostic} if it can move payload on ordinary
+devices. Linux's hardware-assisted receive paths require NIC header
+splitting and flow steering, and the nicmem cache requires exposed NIC
+memory. TCP receive mapping is \emph{Conditional} because it needs full,
+aligned payload pages. The upstream physical-NIC example uses header
+splitting to produce that layout~\cite{tcpmmap}. PASTE's network path
+uses ordinary DRAM. Persistence requires nonvolatile memory~\cite{paste}.
 
-The last two columns separate NIC requirements from driver integration.
-\emph{Ordinary} needs neither exposed NIC memory nor hardware header
-splitting or flow steering. \emph{Split + steer} requires both hardware
-header splitting and flow steering.
-\emph{Page layout} requires eligible full payload pages.
-\emph{NIC memory} requires exposed device memory.
-Driver integration is \emph{Required} when the path needs specific
-driver support, which may already ship in Linux. \emph{None} permits
-stock drivers, subject to the listed hardware and layout requirements.
-Both \sys modes use ordinary NICs. Named receive needs no driver
-integration. Mapped receive requires the driver to supply buffers from
-its dedicated area.
+\emph{No driver integration} means the path uses the driver's standard
+I/O operations. A path that needs a dedicated driver feature depends on
+integration even when the feature already ships in Linux. Both \sys
+modes can receive on ordinary NICs. Named
+receive works with the stock driver. Mapped receive requires the driver
+to supply buffers from the dedicated area.
 
 The \sys rows describe the common object design. The measured mapped
 UDP relay instead leases receive slots and returns them after the send
