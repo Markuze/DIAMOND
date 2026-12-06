@@ -2,6 +2,8 @@
 \begin{table*}[t]
 \centering
 \footnotesize
+\renewcommand{\yes}{\textcolor{green!45!black}{\ding{51}}}
+\renewcommand{\no}{\textcolor{red}{\ding{55}}}
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.08}
 \setlength{\arrayrulewidth}{0.3pt}
@@ -62,7 +64,7 @@ IO-Lite~\cite{iolite}
 PASTE~\cite{paste}
   & \yes & \no & \no & \yes & \yes & \yes & \no \\
 \capabilityrowrule
-On-NIC cache (nmKVS)~\cite{nicmem}
+nicmem~\cite{nicmem}
   & \yes & \no & \no & \yes & \no & N/A & \no \\
 \midrule
 \multicolumn{8}{@{}l}{\emph{\sys extensions}} \\

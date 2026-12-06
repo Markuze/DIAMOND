@@ -98,10 +98,9 @@ hardware partitioning of DMA memory~\cite{paste}.
 On-NIC memory offers another placement option. The nicmem design
 exposes device memory for applications to map and manage. Its nmNFV
 path keeps received payload on the NIC using hardware header splitting.
-The evaluated nmKVS path instead keeps hot values there for repeated
-sends; it
-uses NIC memory only on transmit, so its receive entry in
-Table~\ref{tab:capabilities} is N/A~\cite{nicmem}.
+Table~\ref{tab:capabilities} compares nicmem's evaluated nmKVS path,
+which keeps hot values on the NIC for repeated sends. It uses NIC memory
+only on transmit, so its receive entry is N/A~\cite{nicmem}.
 
 \sys provides both forms of access over kernel-owned buffers. In named
 mode, the kernel checks the handle and requested byte range without
