@@ -12,14 +12,17 @@ design.
 The key-value store in our example receives a new value when a client
 issues a \code{SET}. A \code{GET} can also bring a value into memory:
 when the requested value is absent from the cache, the store reads it
-from storage. Once cached, that value can serve many later \code{GET}s.
-The store needs a reference it can keep in its index and use to send the
-same bytes in each reply. Even after the store removes a value from its
-cache, a reply already in progress may still need the bytes. Those bytes
-must remain unchanged while the reply uses them.
-Table~\ref{tab:space} compares how
-each interface retains data and determines when its memory can be
-reused.
+from storage. The store's index maps each key to a reference to its
+value, such as a pointer or a handle. Later \code{GET}s use this
+reference to find the buffer holding the bytes.
+
+For a zero-copy reply, the kernel sends those bytes directly from the
+buffer. Removing the value from the cache deletes the index entry, but
+the kernel may still be using the buffer for a reply already in
+progress. The buffer must remain valid, and its bytes unchanged, while
+any reply still needs them. The index entry and the buffer therefore
+have distinct lifetimes. Table~\ref{tab:space} compares how each
+interface retains data and determines when its memory can be reused.
 
 \begin{table*}[t]
 \centering
