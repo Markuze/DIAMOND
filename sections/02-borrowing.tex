@@ -34,18 +34,18 @@ interface retains data and determines when its memory can be reused.
   >{\raggedright\arraybackslash}p{0.25\textwidth}
   >{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
 \toprule
-Mechanism & Access and reuse & Setup requirements & Remaining costs or limits \\
+Mechanism & Access and reuse & Setup requirements & Costs and limitations \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Existing Linux interfaces}} \\
 \msgzc, default \sendzc~\cite{msgzerocopy,sendzcdoc}
   & Application buffers; repeated sends
   & Socket or \iouring send API
   & Zero-copy path pins pages per send. Preserve bytes until notified \\
-registered \sendzc~\cite{sendzcdoc}
+Registered \sendzc~\cite{sendzcdoc}
   & Registered buffers; repeated sends
   & Register an application buffer pool
   & Pages stay pinned across sends. Reuse notifications remain \\
-hardware \recvzc~\cite{zcrx,zcrxreg}
+Hardware \recvzc~\cite{zcrx,zcrxreg}
   & Writable payload area; retained receive slots
   & Header split, flow steering, dedicated queues. Registration needs \capnetadmin
   & The application returns slots. Retained slots reduce receive capacity \\
@@ -60,12 +60,12 @@ TCP page remapping~\cite{tcpmmap}
 \splice, \code{tee}~\cite{spliceapi}
   & Unmapped pipe data; \code{tee} duplicates references
   & Linux pipe APIs
-  & Pipe capacity and FIFO order constrain reuse \\
-direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
+  & Pipe capacity and access order constrain reuse \\
+Direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
   & One application pool for device reads and socket sends
-  & Direct-I/O layout and pinned, registered buffers
+  & Device-compatible layout and pinned, registered buffers
   & Refill only after the device and socket release the bytes \\
-file + \sendfile~\cite{sendfileapi}
+File + \sendfile~\cite{sendfileapi}
   & File offsets; repeated range sends
   & Linux file API
   & Requires a suitable input file and output descriptor \\
@@ -78,21 +78,21 @@ sockmap~\cite{sockmap}
 IO-Lite~\cite{iolite}
   & Read-only shared buffers; retained slices
   & Modified OS buffering and drivers
-  & Copy-free receive needs the reader set before placement \\
+  & Copy-free receive requires selecting readers before placement \\
 PASTE~\cite{paste}
   & Stores and resends received values in mapped buffers
   & netmap extension and driver support
-  & Isolated applications need DMA partitioning; buffer slack \\
-\addlinespace
+  & Isolating applications requires DMA partitioning; fixed-size buffers can waste space \\
+\midrule
 \multicolumn{4}{@{}l}{\emph{\sys kernel extensions}} \\
 \textbf{Named mode}
   & Checked, read-only access by handle
-  & Kernel extensions and endpoint authority. Stock network drivers
-  & Retention can hold extra bytes. Some inputs need copying \\
+  & Socket or device permissions; standard network drivers
+  & Retained ranges can keep whole buffers. Some inputs require copying \\
 \textbf{Mapped mode}
   & Object handles and read/write access to a dedicated I/O area
-  & Network receive needs driver support and \capnetadmin{} at registration
-  & Mapping covers the whole area. Preserve bytes used by outstanding I/O \\
+  & Network receive needs driver integration and \capnetadmin{} at registration
+  & Whole-area mapping exposes other services' data. Preserve bytes used by outstanding I/O \\
 \bottomrule
 \end{tabular}
 \caption{Requirements for retaining and reusing I/O data. The \sys rows
