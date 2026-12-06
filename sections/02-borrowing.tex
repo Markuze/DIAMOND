@@ -13,8 +13,8 @@ The key-value store in our example receives a new value when a client
 issues a \code{SET}. A \code{GET} can also bring a value into memory:
 when the requested value is absent from the cache, the store reads it
 from storage. The store's index maps each key to a reference to its
-value, such as a pointer or a handle. Later \code{GET}s use this
-reference to find the buffer holding the bytes.
+value, e.g., a pointer or a handle. Later \code{GET}s use this
+reference to find the buffer holding the value.
 
 For a zero-copy reply, the kernel sends those bytes directly from the
 buffer. Removing the value from the cache deletes the index entry, but
