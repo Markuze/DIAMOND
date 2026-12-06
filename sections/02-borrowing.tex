@@ -29,12 +29,20 @@ Table~\ref{tab:capabilities} starts with the store's decision on a cache
 fill. Can it \emph{keep payload for later I/O}? A checked object handle,
 a file range, and nicmem's cached copy all let the store name data it
 can use later. A send-only call supplies no input to retain.
-\emph{Kernel-managed buffer lifetime} asks who controls reuse after
-eviction. If the store can drop its reference and leave the kernel to
-track outstanding users and reclaim the backing memory, the answer
-is yes. If the store must return a receive slot or establish when it can
-refill its own buffer, the answer is no. Sockmap gives the application
-no payload reference to release.
+
+\emph{Kernel-managed buffer lifetime} asks whether the store can drop
+its reference on eviction and leave the kernel to reclaim the pages
+after their last use. If the store must return a receive slot or decide
+when it can refill its own buffer, the answer is no. Sockmap gives the
+application no payload reference to release.
+
+PASTE's store retains a received value by replacing its buffer in the
+receive ring with a spare~\cite{paste}. In \sys's named mode, an
+unprivileged store can retain and serve the value by handle without
+mapping its pages. Mapped mode also lets a privileged store edit the
+value in place before serving it. In either mode, the store can release
+its handle on eviction while a TCP reply is still in flight. The kernel
+keeps the pages that TCP still needs and recycles them after their last use.
 
 \emph{Write access} asks whether an application can modify the payload
 in place in a supported configuration. The application must preserve
