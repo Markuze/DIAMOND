@@ -168,10 +168,10 @@ and mapped at 16 and 64\KiB cost 0.85 to 0.92 of the copying receive,
 \begin{figure}[tbp]
 \centering
 \evalasset{figure-2-round-trip-9k}{\columnwidth}{4.2cm}
-\caption{TCP round trips at MTU 9000: 64 connections to eight workers,
-each with one request in flight. (a) Clients to a server: the median and
-the 99th percentile, as a ratio to the copying server. (b) Through a
-relay: the time each relay adds to a direct connection.}
+\caption{The median TCP round trip at MTU 9000: 64 connections to eight
+workers, each with one request in flight. (a) Clients to a server, as a
+ratio to the copying server. (b) Through a relay: the time each relay
+adds to a direct connection.}
 \label{fig:rr}
 \end{figure}
 
@@ -181,12 +181,10 @@ request. In Figure~\ref{fig:rr} three clients hold 64 connections to
 eight workers, each connection with one request in flight, from 64\,B to
 64\KiB. A named or a mapped server answers 0.89 to 1.03 of the requests
 that the copying server answers, and its median round trip is within 6\%
-of the copying server's at every size. The 99th percentile has no order
-among the servers: against the copying server's it is 0.90 to 1.20 for
-named, 0.96 to 1.06 for mapped and 0.98 to 1.19 for \sendzc. The CPU of
-a request follows the size. At 64\KiB a named or a mapped server takes
-0.75 to 0.78 of the copying server's; at 64\,B, with no copy to save, it
-takes 3\,$\mu$s more, 1.17 to 1.19 of it. A relay tells the same story.
+of the copying server's at every size. The CPU of a request follows the
+size. At 64\KiB a named or a mapped server takes 0.75 to 0.78 of the
+copying server's; at 64\,B, with no copy to save, it takes 3\,$\mu$s
+more, 1.17 to 1.19 of it. A relay tells the same story.
 Up to 4\KiB every relay adds 130 to 181\,$\mu$s to the median of a
 direct connection, the named and the mapped relay 8 to 15\,$\mu$s more
 than the copying one. From 16\KiB their median round trip is within
