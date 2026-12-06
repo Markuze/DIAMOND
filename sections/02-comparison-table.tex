@@ -1,0 +1,72 @@
+% Comparison table for Section 2. Declared in the introduction to float to page 3.
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\arrayrulewidth}{0.3pt}
+\setlength{\dashlinedash}{0.5pt}
+\setlength{\dashlinegap}{2pt}
+\newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
+\begin{tabular}{@{}
+  >{\raggedright\arraybackslash}p{0.28\textwidth}
+  *{6}{>{\centering\arraybackslash}p{0.105\textwidth}}@{}}
+\toprule
+Mechanism
+  & \shortstack{Retain across\\operations}
+  & \shortstack{Kernel-\\managed\\recycling}
+  & \shortstack{Byte-range\\isolation}
+  & \shortstack{Writable\\payload}
+  & \shortstack{Hardware-\\independent\\receive}
+  & \shortstack{Network and\\storage\\interface} \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
+\msgzc, default \sendzc~\cite{msgzerocopy,sendzcdoc}
+  & N/A & \no & N/A & N/A & N/A & \no \\
+\capabilityrowrule
+Registered \sendzc~\cite{sendzcdoc}
+  & N/A & \no & N/A & N/A & N/A & \no \\
+\capabilityrowrule
+Hardware \recvzc~\cite{zcrx,zcrxreg}
+  & \yes & \no & \no & \yes & \no & \no \\
+\capabilityrowrule
+devmem TCP~\cite{devmem}
+  & \yes & \no & \no & \yes & \no & \no \\
+\capabilityrowrule
+TCP page remapping~\cite{tcpmmap}
+  & \yes & \yes & \no & \no & \yes & \no \\
+\capabilityrowrule
+\splice, \code{tee}~\cite{spliceapi}
+  & \yes & \yes & \yes & \no & \yes & \no \\
+\capabilityrowrule
+Direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
+  & \yes & \no & \no & \yes & N/A & \no \\
+\capabilityrowrule
+File + \sendfile~\cite{sendfileapi}
+  & \yes & \yes & \no & \no & N/A & \no \\
+\capabilityrowrule
+sockmap~\cite{sockmap}
+  & \no & N/A & N/A & N/A & \yes & \no \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
+IO-Lite~\cite{iolite}
+  & \yes & \yes & \no & \yes & \yes & \yes \\
+\capabilityrowrule
+PASTE~\cite{paste}
+  & \yes & \no & \no & \yes & \yes & \no \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{\sys extensions}} \\
+\textbf{Named mode}
+  & \yes & \yes & \yes & \no & \yes & \yes \\
+\capabilityrowrule
+\textbf{Mapped mode}
+  & \yes & \yes & \no & \yes & \yes & \yes \\
+\bottomrule
+\end{tabular}
+\caption{Capabilities for retaining and reusing I/O data.
+\yes: supported under the conditions in
+\S\ref{sec:borrowing:services}--\S\ref{sec:borrowing:costs};
+\no: not provided by the listed interface; N/A: outside its scope.
+Section~\ref{sec:background:criteria} defines the columns.}
+\label{tab:capabilities}
+\end{table*}

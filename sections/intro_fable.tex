@@ -64,6 +64,10 @@ The object management layer gives each retained range of data an object handle a
 The two memory regions in the figure provide different levels of access to this data. Ordinary kernel buffers (blue) remain unmapped and support named access with existing drivers. Mapped mode adds a dedicated I/O area (orange), which a privileged application can read and write directly. Supplying receive buffers from this area requires software integration in the driver, but no hardware header splitting or flow steering. Importantly, the mapped memory area contains only I/O data, while object metadata, protocol state, and other kernel control structures remain in private kernel
 memory.
 
+% Queue the two-column comparison table on page 2 so that it opens page 3.
+% Its explanation remains in Section 2.1.
+\input{sections/02-comparison-table}
+
 To conclude, this paper makes four contributions:
 \begin{itemize}
     \item \textbf{Lend, don't borrow.} A generic, hardware-agnostic

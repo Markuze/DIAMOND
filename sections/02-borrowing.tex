@@ -25,109 +25,31 @@ The index entry and the buffer therefore have distinct lifetimes.
 \subsection{Comparison criteria}
 \label{sec:background:criteria}
 
-Table~\ref{tab:capabilities} compares existing interfaces with \sys's
-named and mapped modes. It groups interfaces available in unmodified
-Linux, prior research systems, and the \sys extensions. A checkmark
-means that an interface provides a capability under the conditions
-explained below; a cross means it does not. N/A marks a capability
-outside the interface's scope.
+Table~\ref{tab:capabilities} compares how existing interfaces support
+this reuse. The first distinction is between keeping a value and
+recycling its buffer. \emph{Retention across operations} lets the store
+keep a value after the receive or read that supplied it has completed.
+With \emph{kernel-managed recycling}, the store releases its reference
+when it no longer needs the value; the kernel tracks remaining uses and
+recycles the memory after the last one. The store need not return
+receive slots or wait for a notification that the buffer is reusable.
 
-The first two columns distinguish retaining data from recycling its
-memory. \emph{Retention across operations} lets input outlive the
-operation that produced it, so the store can keep a value for later
-replies. With \emph{kernel-managed recycling}, releasing a reference is
-sufficient: the kernel tracks outstanding I/O and recycles memory after
-its last use. The application need not return receive slots or wait for
-buffer-reuse notifications. Retention of input and access to received
-payload are N/A for send-only calls.
+Access to the bytes raises a separate question. \emph{Byte-range
+isolation} lets the store access part of a page without exposing
+neighboring data. \emph{Writable payload} lets it edit the bytes in
+place, provided it preserves bytes still used by I/O. Send-only calls
+are marked N/A for retaining and accessing received data.
 
-The next two columns describe access to the bytes. \emph{Byte-range
-isolation} permits access to a sub-page range without exposing
-neighboring data on a shared page. \emph{Writable payload} permits
-in-place edits, but does not permit overwriting bytes still used by I/O.
-An interface can provide one capability without the other.
-
-The final two columns describe generality. \emph{Hardware-independent
-receive} requires neither NIC header splitting nor application-specific
-flow steering; it can still require software changes. A common
-\emph{network and storage interface} supports zero-copy input acquisition
-and later I/O across TCP, UDP, and block devices. Pipes, file sends, and
-registered buffers already connect particular storage and network paths;
-this column asks whether one retained-data interface covers all three.
-The \sys entries describe the design, with implemented coverage
-identified in Section~\ref{sec:impl}.
-
-\begin{table*}[t]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{1.08}
-\setlength{\arrayrulewidth}{0.3pt}
-\setlength{\dashlinedash}{0.5pt}
-\setlength{\dashlinegap}{2pt}
-\newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
-\begin{tabular}{@{}
-  >{\raggedright\arraybackslash}p{0.28\textwidth}
-  *{6}{>{\centering\arraybackslash}p{0.105\textwidth}}@{}}
-\toprule
-Mechanism
-  & \shortstack{Retain across\\operations}
-  & \shortstack{Kernel-\\managed\\recycling}
-  & \shortstack{Byte-range\\isolation}
-  & \shortstack{Writable\\payload}
-  & \shortstack{Hardware-\\independent\\receive}
-  & \shortstack{Network and\\storage\\interface} \\
-\midrule
-\multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
-\msgzc, default \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & N/A & \no & N/A & N/A & N/A & \no \\
-\capabilityrowrule
-Registered \sendzc~\cite{sendzcdoc}
-  & N/A & \no & N/A & N/A & N/A & \no \\
-\capabilityrowrule
-Hardware \recvzc~\cite{zcrx,zcrxreg}
-  & \yes & \no & \no & \yes & \no & \no \\
-\capabilityrowrule
-devmem TCP~\cite{devmem}
-  & \yes & \no & \no & \yes & \no & \no \\
-\capabilityrowrule
-TCP page remapping~\cite{tcpmmap}
-  & \yes & \yes & \no & \no & \yes & \no \\
-\capabilityrowrule
-\splice, \code{tee}~\cite{spliceapi}
-  & \yes & \yes & \yes & \no & \yes & \no \\
-\capabilityrowrule
-Direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
-  & \yes & \no & \no & \yes & N/A & \no \\
-\capabilityrowrule
-File + \sendfile~\cite{sendfileapi}
-  & \yes & \yes & \no & \no & N/A & \no \\
-\capabilityrowrule
-sockmap~\cite{sockmap}
-  & \no & N/A & N/A & N/A & \yes & \no \\
-\midrule
-\multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
-IO-Lite~\cite{iolite}
-  & \yes & \yes & \no & \yes & \yes & \yes \\
-\capabilityrowrule
-PASTE~\cite{paste}
-  & \yes & \no & \no & \yes & \yes & \no \\
-\midrule
-\multicolumn{7}{@{}l}{\emph{\sys extensions}} \\
-\textbf{Named mode}
-  & \yes & \yes & \yes & \no & \yes & \yes \\
-\capabilityrowrule
-\textbf{Mapped mode}
-  & \yes & \yes & \no & \yes & \yes & \yes \\
-\bottomrule
-\end{tabular}
-\caption{Capabilities for retaining and reusing I/O data.
-\yes: supported under the conditions in
-\S\ref{sec:borrowing:services}--\S\ref{sec:borrowing:costs};
-\no: not provided by the listed interface; N/A: outside its scope.
-Section~\ref{sec:background:criteria} defines the columns.}
-\label{tab:capabilities}
-\end{table*}
+The remaining columns describe where an interface can be used.
+\emph{Hardware-independent receive} requires neither device support for
+separating headers from payload nor steering each application's flows
+to dedicated queues. It may still require driver changes. The
+\emph{network and storage interface} column asks whether one interface
+can receive or read data without copying, retain it, and reuse it across
+TCP, UDP, and block I/O. Pipes, file sends, and registered buffers already
+connect particular storage and network paths; this column requires
+coverage of all three. The \sys entries describe the design;
+Section~\ref{sec:impl} identifies the implemented paths.
 
 \subsection{Payload access and isolation}
 \label{sec:borrowing:services}
