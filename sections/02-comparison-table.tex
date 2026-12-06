@@ -1,84 +1,78 @@
-% Comparison table for Section 2. Declared in the introduction to float to page 3.
+% Declared in the introduction so the double-column float can open page 3.
 \begin{table*}[t]
 \centering
 \footnotesize
 \renewcommand{\yes}{\textcolor{green!45!black}{\ding{51}}}
 \renewcommand{\no}{\textcolor{red}{\ding{55}}}
-\setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.05}
 \setlength{\arrayrulewidth}{0.3pt}
 \setlength{\dashlinedash}{0.5pt}
 \setlength{\dashlinegap}{2pt}
 \newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
-\begin{tabular}{@{}
-  >{\raggedright\arraybackslash}p{0.25\textwidth}
-  >{\centering\arraybackslash}p{0.085\textwidth}
-  >{\centering\arraybackslash}p{0.10\textwidth}
-  >{\centering\arraybackslash}p{0.085\textwidth}
-  >{\centering\arraybackslash}p{0.075\textwidth}
-  >{\centering\arraybackslash}p{0.085\textwidth}
-  >{\centering\arraybackslash}p{0.14\textwidth}
-  >{\centering\arraybackslash}p{0.09\textwidth}@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}
+  >{\raggedright\arraybackslash}p{0.177\textwidth}
+  >{\raggedright\arraybackslash}p{0.175\textwidth}
+  >{\centering\arraybackslash}p{0.083\textwidth}
+  >{\centering\arraybackslash}p{0.115\textwidth}
+  >{\raggedright\arraybackslash}p{0.15\textwidth}
+  >{\raggedright\arraybackslash}p{0.237\textwidth}@{}}
 \toprule
-Mechanism
-  & \shortstack{Retain across\\operations}
-  & \shortstack{Kernel-\\managed\\recycling}
-  & \shortstack{Byte-range\\isolation}
-  & \shortstack{Writable\\payload}
-  & \shortstack{Hardware-\\agnostic\\I/O}
-  & \shortstack{Receive without\\HW header splitting\\or flow steering}
-  & \shortstack{Network and\\storage\\interface} \\
+Mechanism & What the application retains & Kernel recycles
+  & Edits in place
+  & I/O path & Hardware or driver requirements \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
-\msgzc, default \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & N/A & \no & N/A & N/A & \yes & N/A & \no \\
+\multicolumn{6}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
+\msgzc, \sendzc~\cite{msgzerocopy,sendzcdoc}
+  & Own send buffer & \no & \yes{} after release & Socket send & Ordinary device \\
 \capabilityrowrule
-Registered \sendzc~\cite{sendzcdoc}
-  & N/A & \no & N/A & N/A & \yes & N/A & \no \\
-\capabilityrowrule
-Hardware \recvzc~\cite{zcrx,zcrxreg}
-  & \yes & \no & \no & \yes & \no & \no & \no \\
+\recvzc (host buffers)~\cite{zcrx,zcrxreg}
+  & Slot in receive pool & \no & \yes & TCP receive & NIC header split and flow steering \\
 \capabilityrowrule
 devmem TCP~\cite{devmem}
-  & \yes & \no & \no & \yes & \no & \no & \no \\
+  & Token for a buffer fragment & \no & Depends on exporter & TCP receive & NIC header split and flow steering \\
 \capabilityrowrule
-TCP page remapping~\cite{tcpmmap}
-  & \yes & \yes & \no & \no & \yes & \yes & \no \\
+TCP receive mapping~\cite{tcpmmap}
+  & Full payload pages & \yes & \no & TCP receive & Page-aligned payload from NIC/driver \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & \yes & \yes & \yes & \no & \yes & \yes & \no \\
+  & Bytes queued in a pipe & \yes & \no & Files, sockets, pipes & Ordinary device \\
 \capabilityrowrule
-Direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
-  & \yes & \no & \no & \yes & \yes & N/A & \no \\
+Direct I/O + fixed-buffer \sendzc~\cite{openapi,sendzcdoc}
+  & Own aligned buffer & \no & \yes & Storage to socket & Direct I/O support and alignment \\
 \capabilityrowrule
 File + \sendfile~\cite{sendfileapi}
-  & \yes & \yes & \no & \no & \yes & N/A & \no \\
+  & Range in a file & \yes & \no{} via \sendfile & File to socket & Ordinary device \\
 \capabilityrowrule
 sockmap~\cite{sockmap}
-  & \no & N/A & N/A & N/A & \yes & \yes & \no \\
+  & No payload reference & N/A & N/A & Socket redirect & Ordinary device \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{Prior research systems}} \\
+\multicolumn{6}{@{}l}{\emph{Prior research systems}} \\
 IO-Lite~\cite{iolite}
-  & \yes & \yes & \no & \yes & \yes & \yes & \yes \\
+  & Ranges in a shared pool & \yes & \yes{} if unshared & Sockets and files & Driver selects pool before placement \\
 \capabilityrowrule
 PASTE~\cite{paste}
-  & \yes & \no & \no & \yes & \yes & \yes & \no \\
+  & Mapped packet buffer & \no & \yes & Sockets and persistent memory & Netmap driver. Persistence needs nonvolatile memory. \\
+\capabilityrowrule
+MAIO~\cite{maio}
+  & Mapped buffer until send or return & \yes{} after send & \yes{} while owned & TCP sockets & Assumes NIC header split. Isolation adds queue steering. \\
 \capabilityrowrule
 nicmem~\cite{nicmem}
-  & \yes & \no & \no & \yes & \no & N/A & \no \\
+  & Cached copy on NIC & \no & \yes & Socket send & Exposed NIC memory \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{\sys extensions}} \\
+\multicolumn{6}{@{}l}{\emph{\sys extensions}} \\
 \textbf{Named mode}
-  & \yes & \yes & \yes & \no & \yes & \yes & \yes \\
+  & Checked byte range by handle & \yes & \no & TCP, UDP, block & Ordinary NIC, stock driver \\
 \capabilityrowrule
 \textbf{Mapped mode}
-  & \yes & \yes & \no & \yes & \yes & \yes & \yes \\
+  & Handle and privileged whole-area mapping & \yes & \yes & TCP objects & Ordinary NIC, driver supplies area \\
+\addlinespace[1.5pt]
+\hspace{0.5em}\emph{UDP prototype}
+  & Slot in the same area & \no & \yes & UDP receive/relay & Same NIC and driver \\
 \bottomrule
-\end{tabular}
-\caption{Capabilities for retaining and reusing I/O data.
-\yes: supported under the conditions in
-\S\ref{sec:borrowing:services}--\S\ref{sec:borrowing:costs};
-\no: not provided by the listed interface; N/A: outside its scope.
-Section~\ref{sec:background:criteria} defines the columns.}
+\end{tabular*}
+\caption{Who retains, edits, and recycles I/O data. \yes{} denotes support,
+\no{} its absence, and N/A the absence of an application payload reference.
+Mapped UDP objects and mapped block I/O remain design extensions.}
 \label{tab:capabilities}
 \end{table*}

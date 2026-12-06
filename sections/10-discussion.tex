@@ -30,12 +30,15 @@ responsible for reclaiming the pages.
 \paragraph{Scope of the prototype.} The virtio-net results establish
 that mapped receive can work without hardware header splitting or flow
 steering. How much payload stays in place on other drivers is open.
-The UDP interface transfers a whole object to one destination. Native
-delivery by name still needs validation. The named block pilots connect
-storage and TCP, but the host's caching policy was unknown. The planned
-storage comparison follows one read through delivery to several clients.
-Mapped datagrams and mapped block reads and writes remain design
-extensions (Table~\ref{tab:impl:coverage}).
+The UDP relays forward a whole datagram to one destination. Reusing a
+named datagram handle for several destinations and reclaiming mapped
+UDP slots through the object interface remain extensions.
+The original named block pilots left the host's caching policy unknown.
+The flash-tier experiments exercise named block reads and writes on a
+RAM disk and a block device. Tracing one read through delivery to
+several clients remains an open experiment.
+Mapped block reads and writes remain design extensions
+(Table~\ref{tab:impl:coverage}).
 
 \section{Conclusion}
 \label{sec:conclusion}

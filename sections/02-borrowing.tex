@@ -25,37 +25,28 @@ The index entry and the buffer therefore have distinct lifetimes.
 \subsection{Comparison criteria}
 \label{sec:background:criteria}
 
-Table~\ref{tab:capabilities} compares how existing interfaces support
-this reuse. The first distinction is between keeping a value and
-recycling its buffer. \emph{Retention across operations} lets the store
-keep a value after the receive or read that supplied it has completed.
-With \emph{kernel-managed recycling}, the store releases its reference
-when it no longer needs the value; the kernel tracks remaining uses and
-recycles the memory after the last one. The store need not return
-receive slots or wait for a notification that the buffer is reusable.
+Table~\ref{tab:capabilities} starts with what the store can keep for a
+later request. A file offset names data already in a file. A zero-copy
+send uses a buffer the store already owns. A named \sys handle gives
+access to a value even if its page holds other records. A mapped store
+can edit that value, but its access extends to the whole area.
+The next column asks what happens on eviction.
+If the \emph{kernel recycles} the backing memory, the store can drop its
+reference and leave the kernel to track remaining users. Otherwise the
+application must manage its own buffer or return a slot to a pool.
 
-Access to the bytes raises a separate question. \emph{Byte-range
-isolation} lets the store access part of a page without exposing
-neighboring data. \emph{Writable payload} lets it edit the bytes in
-place, provided it preserves bytes still used by I/O. Send-only calls
-are marked N/A for retaining and accessing received data.
-
-The hardware columns separate device requirements from receive
-placement. \emph{Hardware-agnostic I/O} means the listed payload path
-needs neither exposed device memory nor special packet-placement
-features, under its stated access model. It may still require driver
-integration.
-\emph{Receive without hardware header splitting or flow steering} asks
-whether receive can work without those two NIC features; send-only
-paths are N/A. Neither mark implies isolation between applications
-sharing a mapped area.
-
-Finally, the \emph{network and storage interface} column asks whether one
-interface can receive or read data without copying, retain it, and reuse
-it across TCP, UDP, and block I/O. Pipes, file sends, and registered
-buffers already connect particular storage and network paths; this
-column requires coverage of all three. The \sys entries describe the
-design; Section~\ref{sec:impl} identifies the implemented paths.
+\emph{Edits in place} means the listed access lets the application
+overwrite the retained bytes once outstanding users have finished.
+Selecting a range for a transfer grants no such right by itself. The
+last two columns identify the I/O path and its device requirements.
+\emph{Ordinary} means the path needs no exposed NIC memory, hardware
+header splitting, or per-application flow steering.
+Software support and buffer layout still matter. For example, a TCP
+send can fall back to copying if the route lacks scatter/gather
+support~\cite{msgzerocopy}. The indented UDP row describes the measured
+mapped relay. It borrows a slot from the receive area and returns it
+after the send releases the bytes. Mapped TCP objects leave that return
+to the kernel (\S\ref{sec:mapped:recycle}).
 
 \subsection{Payload access and isolation}
 \label{sec:borrowing:services}
@@ -69,46 +60,49 @@ access to its contents.
 The amount of memory exposed by that access matters. A TCP value can
 start or end partway through a memory page, and a UDP datagram can share
 a page with other data. A checked read can return just the requested
-bytes. A mapping exposes the whole page, including any neighboring data
-or packet headers.
+bytes. A page mapping exposes every byte on the mapped page. Whether
+other values or packet headers are visible depends on what shares it.
 
 Existing receive interfaces address this exposure in different ways.
 Linux's TCP receive mapping is read-only and accepts only full,
-suitably aligned payload pages; other bytes must be copied or consumed
-separately~\cite{tcpmmap}. Linux's hardware-assisted zero-copy receive
-offers writable payload buffers, but the stack treats those registered
-buffers as unreadable. The device must therefore place headers in
+suitably aligned payload pages. Other bytes must be consumed separately.
+The upstream example uses header splitting on a physical NIC to obtain
+this layout. The interface itself tests page eligibility and requires
+no flow steering~\cite{tcpmmap,tcpmmaptest}. Linux's hardware-assisted
+zero-copy receive offers writable host buffers, but the stack treats
+the registered buffers as unreadable. The device must place headers in
 separate kernel memory. Dedicated queues and flow steering keep
 unrelated traffic out of the payload buffers, and registration requires
 network administration privilege~\cite{zcrx,zcrxreg}. Device-memory TCP
-also relies on header splitting and flow steering. Its payload access
-depends on the buffer provider: a CPU mapping is not
-guaranteed~\cite{devmem}.
+receive also relies on header splitting and flow steering. The exported
+buffer can reside in host or device memory. Its provider determines
+whether the application can map and edit it on the CPU~\cite{devmem}.
 
 IO-Lite modified OS buffering and drivers to share buffers across I/O
 paths. Copy-free receive selected the readers' buffer pool before
 placing data, and access rights applied to that pool. Shared buffers
 were immutable, but an application could modify an unshared buffer in
 place~\cite{iolite}. PASTE provided writable access through a netmap
-extension and driver support. Its zero-copy path also works with ordinary
-DRAM; persistence requires nonvolatile memory. Receive does not require
-header splitting or flow steering, but isolating applications requires
-hardware partitioning of DMA memory~\cite{paste}.
+extension and driver support. Its network path works with ordinary
+DRAM and needs no hardware header splitting or flow steering. Persisting
+packets requires nonvolatile memory. To isolate independent mappers,
+the authors propose partitioning the NIC's DMA targets~\cite{paste}.
 
 On-NIC memory offers another placement option. The nicmem design
 exposes device memory for applications to map and manage. Its nmNFV
 path keeps received payload on the NIC using hardware header splitting.
 Table~\ref{tab:capabilities} compares nicmem's evaluated nmKVS path,
-which keeps hot values on the NIC for repeated sends. It uses NIC memory
-only on transmit, so its receive entry is N/A~\cite{nicmem}.
+which copies hot values into NIC memory for repeated sends. The store's
+receive path still uses host memory~\cite{nicmem}.
 
 \sys provides both forms of access over kernel-owned buffers. In named
 mode, the kernel checks the handle and requested byte range without
-mapping the pages into the store. This supports unprivileged
-applications and standard network drivers. Mapped mode gives the store
-direct, writable access to a dedicated I/O area, with kernel control
-state kept outside it. The standard network stack can read these
-buffers and identify packet destinations after arrival, so mapped
+mapping the pages into the store. Inspecting a field copies just the
+requested bytes. Named access needs only ordinary socket permissions
+and a stock driver for network receive. Mapped mode gives the store
+writable access to a dedicated I/O area. Kernel control state and the
+header copies used for parsing stay private. The network stack can read
+the buffers and identify packet destinations after arrival, so mapped
 receive needs no hardware header splitting or flow steering. It still
 requires software driver integration. The mapping can also expose other
 services' payload in that area, so registering the area requires network
@@ -120,9 +114,10 @@ administration privilege.
 Retaining data for later I/O is already possible. A file offset and
 length identify file-backed data for repeated \sendfile operations,
 provided the input file and output descriptor support the
-transfer~\cite{sendfileapi}. Pipes retain bytes, and \code{tee} can
-duplicate their references, although pipe capacity and access order
-constrain reuse~\cite{spliceapi}. In contrast, sockmap redirects socket
+transfer~\cite{sendfileapi}. A pipe keeps bytes in arrival order.
+\code{tee} can duplicate references to a prefix without consuming it,
+but the store cannot seek to an arbitrary cached value in the
+pipe~\cite{spliceapi}. A sockmap can redirect socket
 streams through an attached BPF program without giving the application
 a handle to retain and resend a range~\cite{sockmap}.
 
@@ -139,6 +134,10 @@ PASTE let a key-value store retain received values for later replies in
 mapped nonvolatile memory, without a block-device I/O path. The
 application replaced retained receive buffers with free buffers;
 fixed-size buffers could also leave unused space~\cite{paste}.
+MAIO handed a mapped receive buffer to the application. Sending it
+transferred ownership back to the kernel, which recycled the page after
+use. Until that handoff, the application could edit or return the
+buffer~\cite{maio}.
 
 In nmKVS, the application tracks sends from each hot value through a
 reference count and transmit-completion callbacks. It updates the NIC
@@ -149,16 +148,16 @@ application~\cite{nicmem}.
 
 A storage-backed variant of the store can read a value directly into an
 aligned application buffer and send it from there on later
-hits~\cite{openapi,sendzcdoc}. Registering the buffer pool amortizes
-pinning across requests, but its pages remain pinned even while entries
+hits~\cite{openapi,sendzcdoc}. The fixed-buffer form of \sendzc amortizes
+pinning across requests, but the pool remains pinned even while entries
 are idle. By comparison, default \sendzc and \msgzc pin pages for each
 send that uses their zero-copy path~\cite{msgzerocopy,sendzcdoc}.
 
 Several \code{GET}s can send from one unchanged application buffer
 concurrently. Before refilling it, however, the store must account for
-every device operation and send still using those bytes. Registered
-sends still report when memory can be reused, and these notifications
-can be batched~\cite{msgzerocopy,sendzcdoc}. File-backed data must likewise
+every device operation and send still using those bytes. Fixed-buffer
+sends still report when the bytes can be overwritten~\cite{sendzcdoc}.
+File-backed data must likewise
 remain unchanged while a zero-copy send uses it~\cite{sendfileapi}.
 
 In \sys, the kernel tracks outstanding uses and controls page

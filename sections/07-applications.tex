@@ -36,21 +36,22 @@ the send completes.
 
 Suppose a small update fits in one datagram and its first byte selects
 the replica. The named relay can copy out that byte, choose the destination,
-and forward the whole object unchanged. With the proposed mapped
-capture, a server authorized to map the receive area could edit the
+and forward the whole object unchanged. With mapped capture,
+a server authorized to map the receive area can edit the
 datagram in place, for example to fill a checksum field before forwarding.
 
-The send completion reports whether the kernel consumed the handle.
+For the named relay, the send completion reports whether the kernel
+consumed its handle. The mapped relay waits for the socket to release
+the bytes before returning its slots to the receive pool.
 A successful send means the local stack accepted the datagram. The
 store can confirm delivery only after the replica acknowledges it.
 
 Suppose instead that two UDP clients request the same cached value.
-The store could keep its cached handle, copy the value into application
-memory once with \code{READ\_OBJECT}, and use \code{CREATE} to make a
-reply object for each client. Each reply would copy the value back into
-kernel memory. These copies follow from the current interface's
-choice to consume the handle. A reusable UDP send could take its own
-reference, send a complete datagram and leave the cached handle live.
+Once a named datagram send consumes the handle, the store cannot send a
+second reply from it. It can instead keep the handle and copy the value
+into application memory for both replies. A reusable UDP object send
+could take its own reference, send a complete datagram and leave the
+cached handle live.
 
 \subsection{Block I/O: filling the cache and writing it back}
 \label{sec:named:block}

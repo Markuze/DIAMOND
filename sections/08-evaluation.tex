@@ -216,9 +216,12 @@ as in Figure~\ref{fig:tcp}.}
 \paragraph{UDP.} Objects are not tied to TCP. With no stream to
 reassemble, a datagram is an object as it arrives. Figure~\ref{fig:udp}
 runs each path at full speed, with no rule on loss, and counts a sender
-and a relay by what their NICs put on the wire. A datagram object is
-created on receive, so a sender has no named row: it sends the mapped
-pool with \sendzc, at 1.03 to 1.06 of the cost of a registered buffer up
+and a relay by what their NICs put on the wire. The named relay forwards
+by handle. The mapped relay sends directly from receive slots with
+\code{SENDMSG\_ZC} and returns them in batches after the socket releases
+them. Named objects originate on receive, so the send-only test has no
+named row. Sending from the mapped pool with \sendzc costs 1.03 to 1.06
+times as much as sending from a registered buffer up
 to 8160\,B. With segmentation offload eight workers reach the instance's
 rate without a copy, 81 to 82\,Gbit/s against 67 for \code{sendmmsg}, at
 0.27 to 0.37 of its CPU per GB. A receiver follows the datagram's size.

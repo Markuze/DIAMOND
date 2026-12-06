@@ -28,9 +28,9 @@ TCP &
   and page release on virtio-net. \\
 \addlinespace
 UDP &
-  User-space relay tested with simulated kernel completions.
-  Native delivery is unverified. &
-  Planned. Capture a whole datagram in the mapped receive area. \\
+  Received and forwarded whole datagrams by handle. &
+  Forwarded datagrams from leased receive slots with \code{SENDMSG\_ZC}
+  and returned the slots. \\
 \addlinespace
 Block &
   Device pilots checked read data at the TCP receiver and verified
@@ -65,12 +65,15 @@ On transmit, the kernel marks payload from the area as externally
 writable, even when the sender holds only a named handle, so later
 stages of the stack know that the mapper can still change those bytes.
 
-The IPv4 UDP relay targets a development interface for whole datagrams.
-Its copying backend ran end to end on loopback. The block prototype
-binds the object store to an authorized range of a raw device.
+The measured named UDP path creates a datagram handle only on receive.
+The measured mapped UDP relay uses slots directly. A mapped object
+interface for datagrams would move slot return into the kernel.
+The block prototype binds the object store to an authorized range of a raw device.
 A read allocates buffers for the device to fill. A write checks
 whether the object's pages meet the device's layout requirements.
-The combined read/write revision still needs validation.
+The device pilots tested separate read and write revisions.
+Section~\ref{sec:eval:store} evaluates named block reads and writes in
+Dragonfly's flash tier.
 
 \paragraph{Recycling on each CPU.} A TCP send can release object entries
 on a different CPU from the one that captured the value. The kernel keeps

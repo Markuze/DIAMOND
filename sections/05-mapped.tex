@@ -65,10 +65,11 @@ outside the area. Each captured byte has a mapped offset whether it
 stayed in place or was copied. Objects created from application memory can remain
 unmapped.
 
-Mapped UDP capture would let the server edit a whole datagram before
-forwarding it to a replica. Mapped block I/O would let it inspect a
-record in the pages filled by the device, or submit a compatible record
-for writeback. Both are proposed extensions. A mapped block operation
+The UDP prototype delivers a whole datagram as leased ranges in the
+mapped area. The server can edit the datagram before forwarding it and
+must return the slots after use. The proposed mapped block path
+would let the server inspect a record in the pages filled by the device,
+or submit a compatible record for writeback. A mapped block operation
 would still require permission for the device range.
 Anyone authorized to map the area, including a service granted
 access later, could read and change every record placed there. Two
