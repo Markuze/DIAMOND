@@ -3,11 +3,11 @@
 \section{Introduction}
 \label{sec:intro}
 
-With the conventional socket interface, every byte that a service receives or sends is copied across the kernel boundary: from the kernel's buffers into the application, and from the application back into the kernel. 
+With the conventional socket interface, every byte that a service receives or sends is copied across the kernel boundary: from the kernel's buffers into the application, and from the application back into the kernel.
 Often, this copy dominates the cost of the I/O it serves. For example, in Google's production services~\cite{msgzcnetdev}, a single TCP stream was shown to spend 79\% of its cycles in the kernel routine that copies the payload. Avoiding this single copy on the sender side improved application performance: a machine-learning workload finished 7.5\% sooner, and a content-delivery system served 5\% more queries at its peak.
 
 That cost is especially hard to justify when an application does not need to
-access the payload. For example, consider \reviewold{a} \reviewnew{an in-memory} key-value store that reads a request's key but stores and returns the value unchanged. For every GET operation, conventional I/O still copies the same value back into the kernel per reply ~\cite{cai21,libra}. This makes the store a \emph{data mover}, acting on metadata while carrying the value between \reviewold{storage} \reviewnew{memory} and clients~\cite{nicmem}.
+access the payload. For example, consider an in-memory key-value store that reads a request's key but stores and returns the value unchanged. For every GET operation, conventional I/O still copies the same value back into the kernel per reply ~\cite{cai21,libra}. This makes the store a \emph{data mover}, acting on metadata while carrying the value between memory and clients~\cite{nicmem}.
 
 A common way to avoid these copies is to \emph{borrow} memory from
 the application. For a zero-copy send, the kernel transmits from
@@ -36,9 +36,9 @@ dedicated, writable I/O area exposed by mapped mode.}
 \end{figure*}
 
 Our goal is to make zero-copy I/O work across network and storage paths
-without relying on specialized hardware or modifying the process page tables at runtime, and without bypassing the kernel's network stack. 
+without relying on specialized hardware or modifying the process page tables at runtime, and without bypassing the kernel's network stack.
 Accordingly, we present \sys. Its \emph{lend, don't
-borrow} design reverses the direction of buffer lending: the kernel supplies and recycles buffers in dedicated memory regions with a lifetime independent of any single process. 
+borrow} design reverses the direction of buffer lending: the kernel supplies and recycles buffers in dedicated memory regions with a lifetime independent of any single process.
 \sys offers two modes of operation, whose interfaces are exposed via \iouring:
 \begin{itemize}[leftmargin=1mm]
     \item \textbf{Named mode.} In this mode, an application retains and
@@ -82,6 +82,6 @@ To conclude, this paper makes four contributions:
     supplies receive buffers from this area without hardware header
     splitting or flow steering; the kernel continues to manage page
     reclamation.
-    \item \textbf{Implementation and evaluation.} A Linux implementation spanning TCP, UDP, and block I/O, evaluated through focused performance tests and application workloads from key-value stores and load balancers. 
+    \item \textbf{Implementation and evaluation.} A Linux implementation spanning TCP, UDP, and block I/O, evaluated through focused performance tests and application workloads from key-value stores and load balancers.
 \end{itemize}
 

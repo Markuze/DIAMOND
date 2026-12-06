@@ -10,21 +10,18 @@ drivers, and hardware. These tradeoffs provide the context for \sys's
 design.
 
 The key-value store in our example receives a new value when a client
-issues a \code{SET}. \reviewold{A \code{GET} can also bring a value into memory:
-when the requested value is absent from the cache, the store reads it
-from storage.} The store's index maps each key to a reference to its
-value, e.g., a pointer or a handle. \reviewold{Later \code{GET}s use this
-reference to find the buffer holding the value.}
-\reviewnew{On a \code{GET} cache hit, the store uses this reference to
+issues a \code{SET}. The store's index maps each key to a reference to its
+value, e.g., a pointer or a handle.
+On a \code{GET} cache hit, the store uses this reference to
 find the value's buffer and send the value to the client. On a cache
-miss, the store reports that the key is absent.}
+miss, the store reports that the key is absent.
 
 For a zero-copy reply, the kernel sends those bytes directly from the
 buffer. Removing the value from the cache deletes the index entry, but
 the kernel may still be using the buffer for a reply already in
 progress. The buffer must remain valid, and its bytes unchanged, while
 any reply still needs them. The index entry and the buffer therefore
-have distinct lifetimes. 
+have distinct lifetimes.
 Table~\ref{tab:space} compares existing zero-copy approaches with DIAMOND’s named and mapped modes. %It summarizes how applications access and retain data, who controls buffer reuse, and what hardware and software support each approach requires.
 \begin{table*}[t]
 \centering
@@ -272,7 +269,7 @@ order~\cite{spliceapi}. IO-Lite shared immutable buffers across I/O
 paths, and PASTE retained received values for later replies in a
 key-value store~\cite{iolite,paste}.
 
-\reviewold{The store} \reviewnew{A storage-backed variant of the store} can also read a value directly from storage into an aligned
+A storage-backed variant of the store can also read a value directly from storage into an aligned
 application buffer and send it from there on later
 hits~\cite{openapi,sendzcdoc}. Registering the buffer pool amortizes
 pinning across requests, but its pages remain pinned even while entries
