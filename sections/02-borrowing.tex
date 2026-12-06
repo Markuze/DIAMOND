@@ -31,6 +31,7 @@ Table~\ref{tab:space} compares existing zero-copy approaches with DIAMOND’s na
 \setlength{\arrayrulewidth}{0.3pt}
 \setlength{\dashlinedash}{0.5pt}
 \setlength{\dashlinegap}{2pt}
+\newcommand{\solutionrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
 \begin{tabular}{@{}
   >{\raggedright\arraybackslash}p{0.18\textwidth}
   >{\raggedright\arraybackslash}p{0.25\textwidth}
@@ -44,54 +45,54 @@ Mechanism & Access and reuse & Setup requirements & Costs and limitations \\
   & Application buffers; repeated sends
   & Socket or \iouring send API
   & Zero-copy path pins pages per send. Preserve bytes until notified \\
-\hdashline
+\solutionrowrule
 Registered \sendzc~\cite{sendzcdoc}
   & Registered buffers; repeated sends
   & Register an application buffer pool
   & Pages stay pinned across sends. Reuse notifications remain \\
-\hdashline
+\solutionrowrule
 Hardware \recvzc~\cite{zcrx,zcrxreg}
   & Writable payload area; retained receive slots
   & Header split, flow steering, dedicated queues. Registration needs \capnetadmin
   & The application returns slots. Retained slots reduce receive capacity \\
-\hdashline
+\solutionrowrule
 devmem TCP~\cite{devmem}
   & Received ranges in device buffers
   & Device-buffer binding, header split and flow steering
   & Device memory can be inaccessible to the CPU. Release received fragments \\
-\hdashline
+\solutionrowrule
 TCP page remapping~\cite{tcpmmap}
   & Read-only mappings of received pages
   & Eligible full, aligned payload pages
   & Copy or otherwise consume ineligible bytes. Manage mappings \\
-\hdashline
+\solutionrowrule
 \splice, \code{tee}~\cite{spliceapi}
   & Unmapped pipe data; \code{tee} duplicates references
   & Linux pipe APIs
   & Pipe capacity and access order constrain reuse \\
-\hdashline
+\solutionrowrule
 Direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
   & One application pool for device reads and socket sends
   & Device-compatible layout and pinned, registered buffers
   & Refill only after the device and socket release the bytes \\
-\hdashline
+\solutionrowrule
 File + \sendfile~\cite{sendfileapi}
   & File offsets; repeated range sends
   & Linux file API
   & Requires a suitable input file and output descriptor \\
-\hdashline
+\solutionrowrule
 sockmap~\cite{sockmap}
   & Socket streams redirected by BPF
   & Load a BPF program and attach sockets
   & Redirect interface; no retained-range handle \\
-\hdashline
+\solutionrowrule
 \addlinespace
 \multicolumn{4}{@{}l}{\emph{Research designs}} \\
 IO-Lite~\cite{iolite}
   & Read-only shared buffers; retained slices
   & Modified OS buffering and drivers
   & Copy-free receive requires selecting readers before placement \\
-\hdashline
+\solutionrowrule
 PASTE~\cite{paste}
   & Stores and resends received values in mapped buffers
   & netmap extension and driver support
@@ -102,7 +103,7 @@ PASTE~\cite{paste}
   & Checked, read-only access by handle
   & Socket or device permissions; standard network drivers
   & Retained ranges can keep whole buffers. Some inputs require copying \\
-\hdashline
+\solutionrowrule
 \textbf{Mapped mode}
   & Object handles and read/write access to a dedicated I/O area
   & Network receive needs driver integration and \capnetadmin{} at registration
