@@ -32,17 +32,18 @@ the pipe's front. Send-only calls take existing buffers, and sockmap
 exposes no value to retain.
 
 With \emph{flexible object boundaries}, one reference names the exact
-bytes of a value across pages or packets. Suppose a \code{SET} value
-spans three TCP segments. PASTE's netmap-based TCP interface exposes one
-slot per in-order segment, so the store tracks three buffers~\cite{paste}.
-In either \sys mode, the store supplies the value's length and gets one
-handle for later \code{GET}s. IO-Lite also joins buffer slices into one
-aggregate~\cite{iolite}.
+bytes of a value across pages or packets. \emph{Per fragment} means
+the store can retain the value but must track each piece. \recvzc
+returns one contiguous byte range per completion~\cite{zcrx}, and devmem
+TCP reports each device-memory fragment by offset and length~\cite{devmem}.
 
-File ranges and subranges of an aligned direct read can span pages.
-TCP receive mapping can map several pages together, but a partial payload
-page can interrupt the range~\cite{tcpmmap}. \recvzc and devmem TCP expose
-separate fragments~\cite{zcrx,devmem}.
+Suppose a \code{SET} value spans three TCP segments. PASTE's netmap-based
+TCP interface exposes one slot per in-order segment, so the store tracks
+three buffers~\cite{paste}. In either \sys mode, the store supplies the
+value's length and gets one handle for later \code{GET}s. IO-Lite can
+join buffer slices into one aggregate~\cite{iolite}. File ranges and
+subranges of an aligned direct read can span pages. With TCP receive
+mapping, a partial payload page can interrupt a mapped range~\cite{tcpmmap}.
 
 \emph{Copy-in} applies to nmKVS, which copies hot values into NIC
 memory~\cite{nicmem}, and to zIO on Linux. With zIO, a socket read copies

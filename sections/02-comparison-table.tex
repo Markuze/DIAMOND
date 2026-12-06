@@ -45,17 +45,17 @@ TCP receive mapping~\cite{tcpmmap}
   & \yes & \no & \yes & \no & \no & \yes & Conditional \\
 \capabilityrowrule
 \recvzc (host buffers)~\cite{zcrx,zcrxreg}
-  & \yes & \no & \no & \yes & \yes & \no & \no \\
+  & \yes & Per fragment & \no & \yes & \yes & \no & \no \\
 \capabilityrowrule
 devmem TCP~\cite{devmem}
-  & \yes & \no & \no & \yes & Conditional & \no & \no \\
+  & \yes & Per fragment & \no & \yes & Conditional & \no & \no \\
 \midrule
 \multicolumn{8}{@{}l}{\emph{Prior research systems}} \\
 zIO (Linux)~\cite{zio}
   & \yes & Copy-in & \no & \yes & \no & \yes & \yes \\
 \capabilityrowrule
 PASTE~\cite{paste} (Netmap-based)
-  & \yes & \no & \no & \yes & \yes & \no & \yes \\
+  & \yes & Per fragment & \no & \yes & \yes & \no & \yes \\
 \capabilityrowrule
 IO-Lite~\cite{iolite}
   & \yes & \yes & \yes & \yes & Cached & \no & \no \\
