@@ -12,9 +12,10 @@ design.
 For the key-value store in our example, one value received in a
 \code{SET} or read from storage may serve many later \code{GET}s. The
 store needs a reference it can keep in its index and use to send the
-same bytes in each reply. If it evicts the value while a reply is in
-progress, removing the index entry does not make the buffer reusable:
-that reply may still need the bytes. Table~\ref{tab:space} compares how
+same bytes in each reply. Even after the store removes a value from its
+cache, a reply already in progress may still need the bytes. Those bytes
+must remain unchanged while the reply uses them.
+Table~\ref{tab:space} compares how
 each interface retains data and determines when its memory can be
 reused.
 
