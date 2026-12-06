@@ -43,6 +43,14 @@ held buffer. For devmem TCP, the buffer provider must expose a writable
 CPU mapping. A named \sys handle permits checked reads, while a mapped
 area also permits writes.
 
+\emph{Flow-independent receive placement} asks whether a packet's
+payload can be stored before the receiving flow is known. IO-Lite
+must first identify the stream to choose a pool accessible to its
+readers~\cite{iolite}. In both \sys modes, the stack can select the
+socket after the payload is in memory. A privileged mapper can already
+access the whole area. PASTE's shared receive pool also permits this
+ordering~\cite{paste}. The column applies only to network receive.
+
 A path is \emph{hardware agnostic} if it can move payload on ordinary
 devices. Linux's hardware-assisted receive paths require NIC header
 splitting and flow steering, and the nicmem cache requires exposed NIC
@@ -97,8 +105,7 @@ buffer can reside in host or device memory. Its provider determines
 whether the application can map and edit it on the CPU~\cite{devmem}.
 
 IO-Lite modified OS buffering and drivers to share buffers across I/O
-paths. Copy-free receive selected the readers' buffer pool before
-placing data, and access rights applied to that pool. Shared buffers
+paths. Read permission covered every buffer in a pool. Shared buffers
 were immutable, but an application could modify an unshared buffer in
 place~\cite{iolite}. PASTE provided writable access through a netmap
 extension and driver support. Its network path works with ordinary
