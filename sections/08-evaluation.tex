@@ -272,13 +272,12 @@ leaves the builds that lend within 4\%. \todomi{versions, key space}
 \caption{The store by value size, on four cores, every request a
 \code{GET}. Top: goodput; the dashed line is the path's ceiling. Middle:
 store-host CPU per delivered GB. Bottom: the CPU of named and of mapped
-as a ratio to stock Dragonfly at that size. The purple line is a
-store of our own that sends with \sendzc. The star is MICA~\cite{mica},
-which bypasses the kernel.}
+as a ratio to stock Dragonfly at that size. The star is
+MICA~\cite{mica}, which bypasses the kernel.}
 \label{fig:store}
 \end{figure}
 
-% CLAIMS.md B34 (Dragonfly), B35 (our own store), B50 (autocorking, above).
+% CLAIMS.md B34 (Dragonfly), B50 (autocorking, above).
 \paragraph{By value size.} Figure~\ref{fig:store} repeats what the
 mechanisms show. Up to 16\KiB a request is parsing, hashing and a
 system call, and a store with lent values copies the value as before:
@@ -287,11 +286,7 @@ fills the path at 43\,Gbit/s, and they differ in what a delivered GB
 costs. With lent values Dragonfly costs 0.89 to 0.90 of its stock self
 at 64\KiB and 0.66 to 0.68 at 256\KiB and 1\MiB. Named and mapped are
 again one curve, within 5\%: a store does not read the values it
-serves. A small store of our own shows the mechanism without Dragonfly's
-work per request. With lent values it costs 0.85 to 0.87 of its copying
-self at 64\KiB and 0.61 to 0.64 above. The same store sending from a
-registered buffer with \sendzc is the lower bound in the figure; in
-that store named and mapped cost 1.00 to 1.16 of it from 64\KiB.
+serves.
 
 \begin{figure}[tbp]
 \centering
