@@ -40,7 +40,7 @@ Table~\ref{tab:space} compares existing zero-copy approaches with DIAMOND’s na
 \toprule
 Mechanism & Access and reuse & Setup requirements & Costs and limitations \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{Existing Linux interfaces}} \\
+\multicolumn{4}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
 \msgzc, default \sendzc~\cite{msgzerocopy,sendzcdoc}
   & Application buffers; repeated sends
   & Socket or \iouring send API
@@ -85,9 +85,8 @@ sockmap~\cite{sockmap}
   & Socket streams redirected by BPF
   & Load a BPF program and attach sockets
   & Redirect interface; no retained-range handle \\
-\solutionrowrule
-\addlinespace
-\multicolumn{4}{@{}l}{\emph{Research designs}} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Prior research systems}} \\
 IO-Lite~\cite{iolite}
   & Read-only shared buffers; retained slices
   & Modified OS buffering and drivers
@@ -98,7 +97,7 @@ PASTE~\cite{paste}
   & netmap extension and driver support
   & Isolating applications requires DMA partitioning; fixed-size buffers can waste space \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{\sys kernel extensions}} \\
+\multicolumn{4}{@{}l}{\emph{\sys extensions}} \\
 \textbf{Named mode}
   & Checked, read-only access by handle
   & Socket or device permissions; standard network drivers
