@@ -38,11 +38,12 @@ after their last use. If the store must return a receive slot or decide
 when it can refill its own buffer, the answer is no. Sockmap gives the
 application no payload reference to release.
 
-Suppose a \code{SET} value spans three TCP segments. PASTE delivers one
-receive slot per segment, so the store tracks the value across three
-buffers and replaces them in the ring with spares~\cite{paste}. With
-\sys, the store supplies the value's length and gets one handle for all
-three pieces. Each later \code{GET} can send the value by that handle.
+Suppose a \code{SET} value spans three TCP segments. PASTE's netmap-based
+TCP interface exposes each in-order segment in a separate receive-ring
+slot~\cite{paste}. To keep the value, the store tracks all three buffers
+and puts spares in their slots. With \sys, the store supplies the
+value's length and gets one handle for all three pieces. Each later
+\code{GET} can send the value by that handle.
 An unprivileged store can do this in named mode without mapping the
 pages. In mapped mode, a privileged store can also edit the value in
 place before serving it. In either mode, the store can release the
