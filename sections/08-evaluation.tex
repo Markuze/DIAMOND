@@ -155,9 +155,9 @@ mapped cost 0.35 to 0.47 of the copying send, which is the cheapest
 existing sender there, 0.80 to 0.93 of the copying receive and 0.54 to
 0.78 of the copying relay, and at 16 and 64\KiB 0.99 to 1.07 of
 \splice. At those sizes a named or a mapped sender fills its path with
-one core, where the copying senders use 2.5 to 3.5. An object send needs
-neither a pinned buffer nor a notification, because an object is
-already kernel memory.
+1.0 to 1.1 cores, where the copying senders use 2.5 to 3.5. An object
+send needs neither a pinned buffer nor a notification, because an
+object is already kernel memory.
 
 \emph{Two modes: one curve.} The named and the mapped lines lie on each
 other. On one worker they are within 8\% on send and on forwarding at
