@@ -38,8 +38,8 @@ with the same program without our changes. A key-value store
 (\S\ref{sec:eval:store}), Dragonfly, is measured by value size, by
 share of sets and with a flash tier. A load balancer
 (\S\ref{sec:eval:lb}), HAProxy, is measured by reply size and by number
-of workers. The best-known programs of each kind run beside them,
-unmodified.
+of workers. Beside each runs a program that bypasses the kernel with
+DPDK.
 
 \subsection{Setup}
 \label{sec:eval:method}
@@ -68,12 +68,11 @@ register, so it runs without a device and copies every byte.
 named and in mapped mode: Dragonfly~\cite{dragonfly}, a key-value store
 with a flash tier, and HAProxy~\cite{haproxy}, a load balancer. Each is
 compared with its stock build: the same program without our changes.
-The other programs run unmodified: memcached~\cite{memcached},
-Redis~\cite{redis} and Valkey~\cite{valkey} beside the store, and
-FastClick~\cite{fastclick} beside the balancer. FastClick is a modular
-software router configured as a load balancer. It bypasses the kernel
-with DPDK~\cite{dpdk}, a set of user-space libraries and drivers that
-let an application poll the NIC itself.
+The only other programs bypass the kernel with DPDK~\cite{dpdk}, a set
+of user-space libraries and drivers that let an application poll the
+NIC itself: MICA~\cite{mica}, a key-value store, and
+FastClick~\cite{fastclick}, a modular software router configured as a
+load balancer.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
@@ -254,20 +253,19 @@ Lending does not turn a slow peer into held memory without bound.
 
 We lend to a production store. Dragonfly keeps a value that arrives in a
 \code{SET} as an object and answers a \code{GET} by sending it, in named
-and in mapped mode. We compare it with stock Dragonfly and with the best
-of memcached, Redis and Valkey at each point. Every store has four cores
-and serves 320 connections. The runs disable TCP autocorking, the
-setting that favours the stores that copy: in a control run at 64\KiB,
-disabling it lowers the cost of every copying store by 8\% to 18\% and
-leaves the stores that lend within 4\%. \todomi{versions, key space}
+and in mapped mode. We compare it with stock Dragonfly. Each build has
+four cores and serves 320 connections. The runs disable TCP autocorking,
+the setting that favours a store that copies: in a control run at
+64\KiB, disabling it lowers the cost of stock Dragonfly by 10\% and
+leaves the builds that lend within 4\%. \todomi{versions, key space}
 
 \begin{figure}[tbp]
 \centering
 \evalasset{figure-4-store}{\columnwidth}{6.2cm}
 \caption{The store by value size, on four cores, every request a
 \code{GET}. Top: goodput; the dashed line is the path's ceiling. Middle:
-store-host CPU per delivered GB. Bottom: the CPU of our points as a
-ratio to the cheapest stock store at that size. The purple line is a
+store-host CPU per delivered GB. Bottom: the CPU of named and of mapped
+as a ratio to stock Dragonfly at that size. The purple line is a
 store of our own that sends with \sendzc. The star is MICA~\cite{mica},
 which bypasses the kernel.}
 \label{fig:store}
@@ -277,19 +275,16 @@ which bypasses the kernel.}
 \paragraph{By value size.} Figure~\ref{fig:store} repeats what the
 mechanisms show. Up to 16\KiB a request is parsing, hashing and a
 system call, and a store with lent values copies the value as before:
-Dragonfly costs 0.92 to 0.99 of its stock self. From 64\KiB every store
-but Redis fills the path at 43\,Gbit/s, and they differ in what a
-delivered GB costs. With lent values Dragonfly costs 0.89 to 0.90 of its
-stock self at 64\KiB and 0.66 to 0.68 at 256\KiB and 1\MiB. Against
-memcached, the cheapest stock store at every size, it is level at
-64\KiB, at 1.02, and costs 0.74 to 0.80 from 256\KiB. Named and mapped
-are again one curve, within 5\%: a store does not read the values it
+Dragonfly costs 0.92 to 0.99 of its stock self. From 64\KiB every build
+fills the path at 43\,Gbit/s, and they differ in what a delivered GB
+costs. With lent values Dragonfly costs 0.89 to 0.90 of its stock self
+at 64\KiB and 0.66 to 0.68 at 256\KiB and 1\MiB. Named and mapped are
+again one curve, within 5\%: a store does not read the values it
 serves. A small store of our own shows the mechanism without Dragonfly's
-work per request. With lent values it costs 0.92 to 0.94 of memcached at
-64\KiB and 0.65 to 0.66 above, and 0.96 to 1.14 where it copies. The
-same store sending from a registered buffer with \sendzc is the lower
-bound in the figure; in that store named and mapped cost 1.00 to 1.16 of
-it from 64\KiB.
+work per request. With lent values it costs 0.85 to 0.87 of its copying
+self at 64\KiB and 0.61 to 0.64 above. The same store sending from a
+registered buffer with \sendzc is the lower bound in the figure; in
+that store named and mapped cost 1.00 to 1.16 of it from 64\KiB.
 
 \begin{figure}[tbp]
 \centering
@@ -307,19 +302,14 @@ pages it arrived on. Figure~\ref{fig:store-sets} replaces gets with sets
 in steps of 20\%. Stock Dragonfly copies every value it receives, and
 its goodput falls from 43 to 16\,Gbit/s as sets replace gets. With lent
 values it carries 1.9 to 2.5 times as much from 40\% sets up, at 0.48 to
-0.64 of the CPU per GB. Against memcached, the cheapest stock store
-here, it costs 1.02 to 1.11 up to 80\% sets and carries 0.88 to 1.01 of
-its goodput. With sets only, memcached costs less and carries more, 47
-against 37 to 38\,Gbit/s.
+0.64 of the CPU per GB.
 
 \begin{figure}[tbp]
 \centering
 \evalasset{figure-8-store-flash-ramdisk}{\columnwidth}{2.2cm}
 \caption{The store with a flash tier, on a RAM disk. Top: goodput.
 Bottom: host CPU per delivered GB. (a) Gets served from the device, by
-value size. (b) By share of sets, with 64\KiB values. A point is left
-out where a store returns errors, serves from memory, or keeps a part of
-its writes in memory.}
+value size. (b) By share of sets, with 64\KiB values.}
 \label{fig:block}
 \label{fig:cache}
 \end{figure}
@@ -329,18 +319,17 @@ its writes in memory.}
 miss is a block read. The block that the device fills is an object, and
 the reply sends it without a copy. A set bound for flash is written from
 the pages it arrived on. Figure~\ref{fig:block} compares Dragonfly's
-flash tier, with and without lending, with memcached's
-extstore~\cite{extstore}, Aerospike~\cite{aerospike} and
-Kvrocks~\cite{kvrocks}. The tier is on a RAM disk, so no store waits for
-a device and the figure shows the block path itself. Against the tier it
-patches, the result is that of memory. It is level at 16\KiB, where the
-patch copies. At 64\KiB it carries 18.4\,Gbit/s against 11.7, at 0.59 of
-the stock tier's CPU per delivered GB. At 1\MiB both fill the path, and
-it costs 0.59; there it costs 0.71 of extstore and 1.04 of Aerospike,
-the cheapest engine at every size. With sets of 64\KiB it
-carries 1.5 to 1.6 times what the stock tier carries at every share, at
-0.61 to 0.63 of the cost. On a block device the device sets the rate
-from 64\KiB, so the stores are compared at one rate: the patched tier
+flash tier with and without lending. The tier is on a RAM disk, so
+neither build waits for a device and the figure shows the block path
+itself. The result is that of memory. At 16\KiB, where the patch
+copies, the two carry the same rate and the patch costs 6\% more.
+At 64\KiB the patched tier carries
+18.4\,Gbit/s against 11.7, at 0.59 of the stock tier's CPU per
+delivered GB. At 1\MiB both fill the path, and it costs 0.59. With sets
+of 64\KiB it carries 1.5 to 1.6 times what the stock tier carries at
+every share, at 0.61 to 0.63 of the cost. On a block device the device
+sets the rate from 64\KiB, so the two are compared at one rate: the
+patched tier
 costs 0.68 of the stock tier at 64\KiB and 0.51 at 1\MiB, and 0.67 to
 0.72 with sets. Under one memory limit it peaks at 0.6\,GB, against 0.24
 to 0.36\,GB for the stock tier.
