@@ -25,37 +25,36 @@ The index entry and the buffer therefore have distinct lifetimes.
 \subsection{Comparison criteria}
 \label{sec:background:criteria}
 
-Table~\ref{tab:capabilities} first asks whether the store can \emph{reuse
-payload in later I/O}. A file range, cached NIC buffer, or \sys handle
-identifies a value for later replies. \splice and \code{tee} expose only
-the pipe's front. Send-only calls take existing buffers, and sockmap
-exposes no value to retain.
+To \emph{reuse payload in later I/O} (Table~\ref{tab:capabilities}), the
+store can retain a file range, cached NIC buffer, or \sys handle.
+\splice and \code{tee} expose only the pipe's front. Send-only calls take
+existing buffers, and sockmap exposes no value to retain.
 
-With \emph{flexible object boundaries}, one reference names the exact
-bytes of a value across pages or packets. \emph{Per fragment} means
-the store can retain the value but must track each piece. \recvzc
-returns one contiguous byte range per completion~\cite{zcrx}, and devmem
-TCP reports each device-memory fragment by offset and length~\cite{devmem}.
+\emph{Flexible object boundaries} let one reference name a value across
+pages or packets. \emph{Per fragment} means the store tracks each piece
+to retain the value. \recvzc returns one contiguous range per completion,
+and devmem TCP reports each device-memory fragment by offset and
+length~\cite{zcrx,devmem}.
 
-Suppose a \code{SET} value spans three TCP segments. PASTE's netmap-based
-TCP interface exposes one slot per in-order segment, so the store tracks
-three buffers~\cite{paste}. In either \sys mode, the store supplies the
-value's length and gets one handle for later \code{GET}s. IO-Lite can
-join buffer slices into one aggregate~\cite{iolite}. File ranges and
-subranges of an aligned direct read can span pages. With TCP receive
-mapping, a partial payload page can interrupt a mapped range~\cite{tcpmmap}.
+PASTE's netmap-based TCP interface exposes one slot per in-order segment.
+A \code{SET} spanning three segments thus requires three buffer
+references~\cite{paste}. In either \sys mode, the store supplies the
+value length and gets one handle for later \code{GET}s. IO-Lite joins
+buffer slices into one aggregate~\cite{iolite}. File ranges and subranges
+of aligned direct reads can span pages. TCP receive mapping skips partial
+payload pages~\cite{tcpmmap}.
 
 \emph{Copy-in} applies to nmKVS, which copies hot values into NIC
-memory~\cite{nicmem}, and to zIO on Linux. With zIO, a socket read copies
-the value into the unmodified store for later replies. The library can
-skip subsequent full-page copies by leaving intermediate pages unmapped.
-An edit can bring a page back as a private copy~\cite{zio}.
+memory~\cite{nicmem}. With zIO on Linux, the socket copies the value into
+the unmodified store for later replies. zIO can skip later full-page
+copies by leaving intermediate pages unmapped until accessed. An edit
+can create a private copy~\cite{zio}.
 
-With \emph{kernel-managed buffer lifetime}, the store can release its
-handle on eviction while TCP still uses the pages. In both \sys modes,
-the kernel recycles them after their last use. zIO's library manages its
-tracked application buffers. In PASTE, the store supplies spares and
-later returns the retained buffers to the pool~\cite{paste}.
+Both \sys modes provide \emph{kernel-managed buffer lifetime}. The store
+can release its handle on eviction while TCP still uses the pages, which
+the kernel recycles after their last use. zIO's library manages its tracked
+buffers. In PASTE, the store supplies spares and later returns retained
+buffers to the pool~\cite{paste}.
 
 \emph{Write access} asks whether an application can modify the payload
 in place in a supported configuration. The application must preserve
