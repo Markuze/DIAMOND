@@ -30,8 +30,7 @@ for later I/O. This includes file data and nicmem's separate cached
 copy. Send-only interfaces are N/A for retaining input. With
 \emph{kernel recycling}, the store drops its reference and the kernel
 tracks remaining users. Otherwise the application manages its buffer
-or returns it to a pool. MAIO does this automatically \emph{on send},
-when ownership transfers back to the kernel.
+or returns it to a pool.
 
 \emph{Payload access} distinguishes application-supplied memory
 (\emph{Owned}), a direct mapping (\emph{Mapped}), and access through a
@@ -45,15 +44,13 @@ provides no application payload reference.
 
 The last two columns separate NIC requirements from driver integration.
 \emph{Ordinary} needs neither exposed NIC memory nor hardware header
-splitting or flow steering. \emph{Split} and \emph{Split + steer} require
-header splitting, with flow steering in the latter case.
+splitting or flow steering. \emph{Split + steer} requires both hardware
+header splitting and flow steering.
 \emph{Page layout} requires eligible full payload pages.
 \emph{NIC memory} requires exposed device memory.
 Driver integration is \emph{Required} when the path needs specific
 driver support, which may already ship in Linux. \emph{None} permits
 stock drivers, subject to the listed hardware and layout requirements.
-MAIO assumes header splitting and adds steering for per-application
-isolation. Its receive-driver integration remains \emph{Proposed}.
 Both \sys modes use ordinary NICs. Named receive needs no driver
 integration. Mapped receive requires the driver to supply buffers from
 its dedicated area.
@@ -152,10 +149,6 @@ PASTE let a key-value store retain received values for later replies in
 mapped nonvolatile memory, without a block-device I/O path. The
 application replaced retained receive buffers with free buffers;
 fixed-size buffers could also leave unused space~\cite{paste}.
-MAIO handed a mapped receive buffer to the application. Sending it
-transferred ownership back to the kernel, which recycled the page after
-use. Until that handoff, the application could edit or return the
-buffer~\cite{maio}.
 
 In nmKVS, the application tracks sends from each hot value through a
 reference count and transmit-completion callbacks. It updates the NIC
