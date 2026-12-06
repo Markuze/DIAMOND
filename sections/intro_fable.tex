@@ -74,8 +74,7 @@ To conclude, this paper makes four contributions:
     \item \textbf{Named mode.} An interface for unprivileged applications
     to receive, retain, and send data by handle, and inspect only
     selected fields. The kernel checks access rights and byte ranges
-    without mapping the pages or changing existing drivers. The same
-    retained object can be reused across sockets and storage paths.
+    without mapping the pages or changing existing drivers.
     \item \textbf{Mapped mode.} Writable access for privileged
     applications to a dedicated I/O area, with object metadata and
     kernel control state kept outside the mapping. Driver integration
@@ -85,7 +84,6 @@ To conclude, this paper makes four contributions:
     \item \textbf{Implementation and evaluation.} A Linux implementation
     spanning TCP, UDP, and block I/O, with mechanism benchmarks and
     key-value-store and load-balancer workloads. The evaluation measures
-    CPU cost, throughput, and latency, and identifies when copying
-    remains preferable.
+    CPU cost, throughput, and latency.
 \end{itemize}
 
