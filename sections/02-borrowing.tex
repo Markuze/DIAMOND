@@ -43,13 +43,15 @@ held buffer. For devmem TCP, the buffer provider must expose a writable
 CPU mapping. A named \sys handle permits checked reads, while a mapped
 area also permits writes.
 
-\emph{Flow-independent receive placement} asks whether a packet's
-payload can be stored before the receiving flow is known. IO-Lite
-must first identify the stream to choose a pool accessible to its
-readers~\cite{iolite}. In both \sys modes, the stack can select the
-socket after the payload is in memory. A privileged mapper can already
-access the whole area. PASTE's shared receive pool also permits this
-ordering~\cite{paste}. The column applies only to network receive.
+\emph{Flow-independent buffer selection} asks whether the driver can
+choose a receive buffer before it knows which flow a packet belongs to.
+To receive without copying, IO-Lite must first identify the stream
+because the choice of pool determines who can read the payload~\cite{iolite}.
+In named mode, \sys can use an ordinary kernel buffer and grant the
+recipient a handle after the stack selects the socket. In mapped mode,
+one dedicated area can serve all flows because the privileged mapper
+has access to the whole area. PASTE's shared receive pool also permits
+flow-independent selection~\cite{paste}.
 
 A path is \emph{hardware agnostic} if it can move payload on ordinary
 devices. Linux's hardware-assisted receive paths require NIC header
