@@ -37,13 +37,21 @@ application must manage its own buffer or return a slot to a pool.
 
 \emph{Edits in place} means the listed access lets the application
 overwrite the retained bytes once outstanding users have finished.
-Selecting a range for a transfer grants no such right by itself. The
-last two columns identify the I/O path and its device requirements.
-\emph{Ordinary} means the path needs no exposed NIC memory, hardware
-header splitting, or per-application flow steering.
-Software support and buffer layout still matter. For example, a TCP
-send can fall back to copying if the route lacks scatter/gather
-support~\cite{msgzerocopy}. The indented UDP row describes the measured
+Selecting a range for a transfer grants no such right by itself.
+
+The remaining columns identify the I/O path, hardware requirements,
+and driver support. \emph{Ordinary} means the path needs no exposed NIC
+memory, hardware header splitting, or per-application flow steering.
+Both \sys modes work on ordinary NICs. Named receive uses a stock
+driver. Mapped receive requires driver integration to supply buffers
+from its dedicated area. For existing Linux paths, the required driver
+support may already be available. Buffer layout and other device
+capabilities still matter. A TCP send can fall back to
+copying if the route lacks scatter/gather support~\cite{msgzerocopy},
+and direct I/O requires file-system or device support and
+alignment~\cite{openapi}.
+
+The indented UDP row describes the measured
 mapped relay. It borrows a slot from the receive area and returns it
 after the send releases the bytes. Mapped TCP objects leave that return
 to the kernel (\S\ref{sec:mapped:recycle}).
