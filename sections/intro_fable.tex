@@ -56,33 +56,13 @@ borrow} design reverses the direction of buffer lending: the kernel supplies and
 
 \end{itemize}
 
+Figure~\ref{fig:arch} illustrates the high-level architecture of \sys. Specifically, it shows how \sys connects applications to the
+kernel's network and storage paths. Applications in both modes submit object operations through \iouring, using \code{liburing} in user space. The object management layer links this interface to TCP and UDP in the network stack and to block reads and writes. These paths continue to use the kernel's protocol processing and device drivers.
 
+The object management layer gives each retained range of data an object handle and tracks the buffers behind it. It keeps application references separate from the I/O operations using those buffers. Once an operation has acquired its own reference, the application can release the handle without waiting for it to finish. The kernel retains pages still needed by I/O or the protocol stack and controls their eventual recycling.
 
-
-
-Figure~\ref{fig:arch} shows how \sys connects applications to the
-kernel's network and storage paths. Applications in both modes submit
-object operations through \iouring, using \code{liburing} in user
-space. The object management layer links this interface to TCP and UDP
-in the network stack and to block reads and writes. These paths
-continue to use the kernel's protocol processing and device drivers.
-
-The object management layer gives each retained range of data an object
-handle and tracks the buffers behind it. It keeps application references
-separate from the I/O operations using those buffers. Once an operation
-has acquired its own reference, the application can release the handle
-without waiting for it to finish. The kernel retains pages still needed
-by I/O or the protocol stack and controls their eventual recycling.
-
-The two memory regions in the figure provide different levels of access
-to this data. Ordinary kernel buffers (blue) remain unmapped and support
-named access with existing drivers. Mapped mode adds a dedicated I/O
-area (orange), which a privileged application can read and write
-directly. Supplying receive buffers from this area requires software
-integration in the driver, but no hardware header splitting or flow
-steering. The area contains I/O data, while object metadata, protocol
-state, and other kernel control structures remain in private kernel
-memory above it.
+The two memory regions in the figure provide different levels of access to this data. Ordinary kernel buffers (blue) remain unmapped and support named access with existing drivers. Mapped mode adds a dedicated I/O area (orange), which a privileged application can read and write directly. Supplying receive buffers from this area requires software integration in the driver, but no hardware header splitting or flow steering. Importantly, this dedicated memory area contains only I/O data, while object metadata, protocol state, and other kernel control structures remain in private kernel
+memory.
 
 To conclude, we make the following contributions:
 \begin{itemize}
