@@ -38,13 +38,16 @@ after their last use. If the store must return a receive slot or decide
 when it can refill its own buffer, the answer is no. Sockmap gives the
 application no payload reference to release.
 
-PASTE's store retains a received value by replacing its buffer in the
-receive ring with a spare~\cite{paste}. In \sys's named mode, an
-unprivileged store can retain and serve the value by handle without
-mapping its pages. Mapped mode also lets a privileged store edit the
-value in place before serving it. In either mode, the store can release
-its handle on eviction while a TCP reply is still in flight. The kernel
-keeps the pages that TCP still needs and recycles them after their last use.
+Suppose a \code{SET} value spans three TCP segments. PASTE delivers one
+receive slot per segment, so the store tracks the value across three
+buffers and replaces them in the ring with spares~\cite{paste}. With
+\sys, the store supplies the value's length and gets one handle for all
+three pieces. Each later \code{GET} can send the value by that handle.
+An unprivileged store can do this in named mode without mapping the
+pages. In mapped mode, a privileged store can also edit the value in
+place before serving it. In either mode, the store can release the
+handle on eviction while TCP retains the pages it needs for replies
+already in flight.
 
 \emph{Write access} asks whether an application can modify the payload
 in place in a supported configuration. The application must preserve
