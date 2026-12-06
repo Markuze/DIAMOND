@@ -42,14 +42,21 @@ aggregate~\cite{iolite}.
 File ranges and subranges of an aligned direct read can span pages.
 TCP receive mapping can map several pages together, but a partial payload
 page can interrupt the range~\cite{tcpmmap}. \recvzc and devmem TCP expose
-separate fragments~\cite{zcrx,devmem}. In nicmem, \emph{Copy-in} denotes
-nmKVS's initial copy into a per-value NIC buffer~\cite{nicmem}.
+separate fragments~\cite{zcrx,devmem}.
+
+\emph{Copy-in} means the store can name the value after an initial copy.
+The nmKVS cache copies hot values into NIC memory~\cite{nicmem}. With
+zIO on Linux, a socket read copies the value into the unmodified store,
+which can edit and resend it. zIO can skip later full-page copies by
+leaving intermediate pages unmapped. An edit can bring a page back as
+a private copy~\cite{zio}.
 
 With \emph{kernel-managed buffer lifetime}, the store can release its
-reference on eviction while TCP still uses the pages. In either \sys
-mode, the kernel recycles the pages after their last use. In
-PASTE, the store supplies spares for the slots it retains and later returns
-the buffers to the pool~\cite{paste}.
+reference on eviction while TCP still uses the pages. zIO's library manages
+the application buffers it tracks. In either \sys mode, the handle refers
+to kernel-owned bytes, and the kernel recycles their pages after the last
+use. In PASTE, the store supplies spares for the slots it retains and later
+returns the buffers to the pool~\cite{paste}.
 
 \emph{Write access} asks whether an application can modify the payload
 in place in a supported configuration. The application must preserve
