@@ -77,13 +77,11 @@ To conclude, this paper makes four contributions:
     selected fields. The kernel checks access rights and byte ranges
     without mapping the pages or changing existing drivers.
     \item \textbf{Mapped mode.} Writable access for privileged
-    applications to a dedicated I/O area, with object metadata and
+    applications to a kernel-owned dedicated I/O area, with object metadata and
     kernel control state kept outside the mapping. Driver integration
     supplies receive buffers from this area without hardware header
     splitting or flow steering; the kernel continues to manage page
     reclamation.
-    \item \textbf{Implementation and evaluation.} A Linux implementation
-    spanning TCP, UDP, and block I/O, with mechanism benchmarks and
-    key-value-store and load-balancer workloads. 
+    \item \textbf{Implementation and evaluation.} A Linux implementation spanning TCP, UDP, and block I/O, evaluated through focused performance tests and application workloads from key-value stores and load balancers. 
 \end{itemize}
 
