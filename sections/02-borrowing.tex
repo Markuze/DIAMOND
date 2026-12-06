@@ -9,11 +9,14 @@ interfaces define those rules and what they require from applications,
 drivers, and hardware. These tradeoffs provide the context for \sys's
 design.
 
-For the key-value store in our example, a value can outlive the
-\code{SET} or block read that supplied it. Later \code{GET}s need a way
-to locate and send that value. Reusing it in another reply preserves
-the bytes; refilling its buffer overwrites them.
-Table~\ref{tab:space} summarizes these tradeoffs.
+For the key-value store in our example, one value received in a
+\code{SET} or read from storage may serve many later \code{GET}s. The
+store needs a reference it can keep in its index and use to send the
+same bytes in each reply. If it evicts the value while a reply is in
+progress, removing the index entry does not make the buffer reusable:
+that reply may still need the bytes. Table~\ref{tab:space} compares how
+each interface retains data and determines when its memory can be
+reused.
 
 \begin{table*}[t]
 \centering
