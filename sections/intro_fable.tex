@@ -66,11 +66,12 @@ memory.
 
 To conclude, this paper makes four contributions:
 \begin{itemize}
-    \item \textbf{Lend, don't borrow.} A design in which the kernel
-    supplies and recycles I/O buffers independently of any single
-    process or operation. Separate handle, operation, and page lifetimes
-    let applications retain data and reuse it across requests without
-    managing the underlying pages.
+    \item \textbf{Lend, don't borrow.} A generic, hardware-agnostic
+    design for network and storage I/O. The kernel supplies the buffers
+    and controls their lifetime, from allocation through reclamation,
+    independently of any single process or operation. Separate handle,
+    operation, and page lifetimes let applications retain and reuse data
+    without managing the underlying pages.
     \item \textbf{Named mode.} An interface for unprivileged applications
     to receive, retain, and send data by handle, and inspect only
     selected fields. The kernel checks access rights and byte ranges
