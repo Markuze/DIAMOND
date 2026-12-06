@@ -116,6 +116,113 @@ identifies the implemented paths.}
 \label{tab:space}
 \end{table*}
 
+Table~\ref{tab:capabilities} summarizes the capabilities of the same
+approaches, under the requirements in Table~\ref{tab:space}.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\arrayrulewidth}{0.3pt}
+\setlength{\dashlinedash}{0.5pt}
+\setlength{\dashlinegap}{2pt}
+\newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
+\begin{tabular}{@{}
+  >{\raggedright\arraybackslash}p{0.28\textwidth}
+  *{6}{>{\centering\arraybackslash}p{0.105\textwidth}}@{}}
+\toprule
+Mechanism
+  & \shortstack{Retain across\\operations}
+  & \shortstack{Kernel-\\managed\\recycling}
+  & \shortstack{Byte-range\\isolation}
+  & \shortstack{Writable\\payload}
+  & \shortstack{Hardware-\\independent\\receive}
+  & \shortstack{Network and\\storage\\interface} \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
+\msgzc, default \sendzc~\cite{msgzerocopy,sendzcdoc}
+  & N/A & \no & N/A & N/A & N/A & \no \\
+\capabilityrowrule
+Registered \sendzc~\cite{sendzcdoc}
+  & N/A & \no & N/A & N/A & N/A & \no \\
+\capabilityrowrule
+Hardware \recvzc~\cite{zcrx,zcrxreg}
+  & \yes & \no & \no & \yes & \no & \no \\
+\capabilityrowrule
+devmem TCP~\cite{devmem}
+  & \yes & \no & \no & \yes\textsuperscript{a} & \no & \no \\
+\capabilityrowrule
+TCP page remapping~\cite{tcpmmap}
+  & \yes & \yes\textsuperscript{b} & \no & \no & \yes\textsuperscript{b} & \no \\
+\capabilityrowrule
+\splice, \code{tee}~\cite{spliceapi}
+  & \yes & \yes & \yes & \no & \yes & \no\textsuperscript{e} \\
+\capabilityrowrule
+Direct I/O + registered \sendzc~\cite{openapi,sendzcdoc}
+  & \yes & \no & \no & \yes & N/A & \no\textsuperscript{e} \\
+\capabilityrowrule
+File + \sendfile~\cite{sendfileapi}
+  & \yes & \yes & \no & \no & N/A & \no\textsuperscript{e} \\
+\capabilityrowrule
+sockmap~\cite{sockmap}
+  & \no & N/A & N/A & N/A & \yes & \no \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Prior research systems}} \\
+IO-Lite~\cite{iolite}
+  & \yes & \yes & \no & \yes\textsuperscript{c} & \yes & \yes \\
+\capabilityrowrule
+PASTE~\cite{paste}
+  & \yes & \no & \no & \yes & \yes\textsuperscript{d} & \no\textsuperscript{e} \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{\sys extensions}} \\
+\textbf{Named mode}
+  & \yes & \yes & \yes & \no & \yes & \yes \\
+\capabilityrowrule
+\textbf{Mapped mode}
+  & \yes & \yes & \no & \yes & \yes & \yes \\
+\bottomrule
+\end{tabular}
+\caption{Capability comparison. \yes: supported for eligible inputs;
+\no: not provided by the listed interface; N/A: outside its scope.
+Setup requirements and remaining limits are in Table~\ref{tab:space}.}
+\label{tab:capabilities}
+\smallskip
+\begin{minipage}{\textwidth}
+\footnotesize
+\textit{Column meanings.} Retention lets input outlive the operation that
+produced it. Retention and payload access are N/A for send-only calls.
+With kernel-managed recycling, releasing a data reference is sufficient:
+the kernel tracks outstanding I/O, without application-managed receive-slot
+returns or reuse notifications. Byte-range isolation permits access to
+arbitrary retained ranges without exposing neighboring data on shared
+pages. Writable access permits edits in place, while bytes used by I/O
+must remain unchanged. Hardware-independent receive needs neither NIC
+header splitting nor application-specific flow steering. The last
+column requires a common retained-data interface for TCP, UDP, and block I/O.
+\par\smallskip
+\textit{Qualifications.}
+\textsuperscript{a} Device-buffer access depends on the exporter; a CPU
+mapping is not guaranteed.
+\textsuperscript{b} TCP remapping admits eligible full pages only. The
+application still manages mappings; the kernel tracks remaining page
+references after unmapping.
+\textsuperscript{c} IO-Lite permits in-place updates only to unshared
+buffers; shared buffers remain immutable.
+\textsuperscript{d} PASTE needs hardware partitioning to isolate applications.
+\textsuperscript{e} Pipes, file sends, and registered buffers already
+bridge particular storage and network paths. PASTE persists data in
+nonvolatile memory, without block I/O. These bridges do not supply the full
+interface required by the last column.
+\par\smallskip
+Named mode supports unprivileged applications and standard network
+drivers. Mapped receive requires administrative registration and driver
+integration; its mapping protects kernel control state but exposes the
+whole I/O area. The \sys marks describe the design;
+Section~\ref{sec:impl} identifies implemented coverage.
+\end{minipage}
+\end{table*}
+
 \subsection{Access and protection}
 \label{sec:borrowing:services}
 \label{sec:borrowing:gap}
