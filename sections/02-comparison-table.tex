@@ -10,7 +10,7 @@
 \setlength{\dashlinedash}{0.5pt}
 \setlength{\dashlinegap}{2pt}
 \newcommand{\capabilityrowrule}{\noalign{\vskip1.5pt}\hdashline\noalign{\vskip1.5pt}}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}
+\begin{tabular}{@{}
   >{\raggedright\arraybackslash}p{0.177\textwidth}
   >{\raggedright\arraybackslash}p{0.175\textwidth}
   >{\centering\arraybackslash}p{0.083\textwidth}
@@ -70,7 +70,7 @@ nicmem~\cite{nicmem}
 \hspace{0.5em}\emph{UDP prototype}
   & Slot in the same area & \no & \yes & UDP receive/relay & Same NIC and driver \\
 \bottomrule
-\end{tabular*}
+\end{tabular}
 \caption{Who retains, edits, and recycles I/O data. \yes{} denotes support,
 \no{} its absence, and N/A the absence of an application payload reference.
 Mapped UDP objects and mapped block I/O remain design extensions.}

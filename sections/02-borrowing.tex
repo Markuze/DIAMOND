@@ -68,7 +68,7 @@ Linux's TCP receive mapping is read-only and accepts only full,
 suitably aligned payload pages. Other bytes must be consumed separately.
 The upstream example uses header splitting on a physical NIC to obtain
 this layout. The interface itself tests page eligibility and requires
-no flow steering~\cite{tcpmmap,tcpmmaptest}. Linux's hardware-assisted
+no flow steering~\cite{tcpmmap}. Linux's hardware-assisted
 zero-copy receive offers writable host buffers, but the stack treats
 the registered buffers as unreadable. The device must place headers in
 separate kernel memory. Dedicated queues and flow steering keep
