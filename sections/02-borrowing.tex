@@ -120,26 +120,35 @@ identifies the implemented paths.}
 \label{sec:borrowing:services}
 \label{sec:borrowing:gap}
 
-A value's boundaries need not coincide with page boundaries. A TCP
-value can begin or end partway through a page, while even a complete
-UDP datagram may share a page with other data. A checked read can return
-only the requested byte range. A mapping exposes whole pages, including
-bytes outside the value.
+An I/O interface must also define how the store can access the value
+identified by its reference. The store can forward a value unchanged
+without reading it, but verifying a field or updating a record requires
+access to its contents.
 
-Linux's read-only TCP mapping accepts only full, suitably aligned
-payload pages~\cite{tcpmmap}. In its hardware-assisted receive path,
-the stack treats registered payload buffers as unreadable. The device
-must therefore place packet headers in separate kernel memory, while
-flow steering keeps unrelated traffic off the registered
-queue~\cite{zcrx}.
+The amount of memory exposed by that access matters. A TCP value can
+start or end partway through a memory page, and a UDP datagram can share
+a page with other data. A checked read can return just the requested
+bytes. A mapping exposes the whole page, including any neighboring data
+or packet headers.
 
-\sys's kernel-owned buffers remain readable by the stack, which
-identifies packet destinations after arrival. Named mode checks byte
-ranges and leaves the pages unmapped. Mapped mode exposes a dedicated
-I/O area with kernel control state kept outside it. The mapping also
-exposes other services' payload in that area, so it requires
-administrative privilege. Mapped receive requires driver
-integration, but neither hardware header splitting nor flow steering.
+Existing receive interfaces address this exposure in different ways.
+Linux's TCP receive mapping is read-only and accepts only full,
+suitably aligned payload pages~\cite{tcpmmap}. Linux's hardware-assisted
+zero-copy receive offers writable payload buffers, but the stack treats
+those registered buffers as unreadable. The device must therefore place
+headers in separate kernel memory. Dedicated queues and flow steering
+keep unrelated traffic out of the payload buffers~\cite{zcrx}.
+
+\sys provides both forms of access over kernel-owned buffers. In named
+mode, the kernel checks the handle and requested byte range without
+mapping the pages into the store. Mapped mode gives the store direct,
+writable access to a dedicated I/O area, with kernel control state kept
+outside it. The standard network stack can read these buffers and
+identify packet destinations after arrival, so mapped receive needs no
+hardware header splitting or flow steering. Mapped receive still
+requires software driver integration. The mapping can also expose other
+services' payload in that area, so registering the area requires network
+administration privilege.
 
 \subsection{Retaining data and reusing buffers}
 \label{sec:borrowing:costs}
