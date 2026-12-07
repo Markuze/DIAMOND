@@ -12,49 +12,51 @@ design.
 \subsection{Capabilities}
 \label{sec:background:criteria}
 
-For the key-value store, the first two capability columns ask whether
-it can retain a value for later replies and whether one reference can
-cover the whole value. Suppose a value arrives in
-three TCP segments. With PASTE's netmap-based interface, the store
-keeps three buffer references and supplies spares so the device can
-continue receiving~\cite{paste}. In either \sys mode, the store
-specifies the value's length and gets one handle for all three segments.
-An initial copy gives the store another way to choose those boundaries,
-as in zIO on Linux and nicmem's nmKVS cache (\emph{Copy-in})~\cite{zio,nicmem}.
+An interface can forward bytes without copying them and still give the
+application no reference it can use again. The first two capability
+columns therefore ask what the application can retain for later I/O
+and whether one reference can name a range spanning packets or pages.
+With PASTE's netmap-based interface, retaining three
+TCP segments means tracking three buffers and supplying spares for new
+arrivals~\cite{paste}. In either \sys mode, one handle can name a
+range spanning all three segments. The \emph{Copy-in} entries in
+Table~\ref{tab:capabilities} obtain flexible
+boundaries through an initial copy, as in zIO on Linux and nicmem's
+nmKVS path~\cite{zio,nicmem}.
 
-In \sys's named mode, the store uses its handle to send the value
-or inspect selected fields. In mapped mode, it uses the same handle
-for replies and can also edit the value in place when it has
-exclusive use of the bytes. In both modes, the kernel decides when to
-recycle the pages. For example, if the store evicts a value after a
-reply has acquired its own
-reference, it can release the handle while TCP still holds the pages
-it needs to finish that reply.
+Write access and control over buffer lifetime are separate capabilities.
+In named mode, an unprivileged application can read or send a range by
+handle. Mapped mode also lets a privileged application edit the bytes
+in place when it has exclusive use of them. In both modes, the
+application can release its handle once outstanding operations have
+acquired their own references. The kernel recycles the pages after
+their last use.
 
-\emph{Static page setup} means that transfers need no new pins on
-application pages and no changes to the application's payload mappings.
-A buffer set up once can still require work on every receive.
-Device-memory TCP, for example, binds its receive buffer at setup, but
-the application must return each fragment after use~\cite{devmem}.
+\emph{Static page setup} means that a transfer requires no new pins
+on application pages and no changes to the application's payload
+mappings. Even with this setup, the application may still have to
+return buffers. Device-memory TCP binds its receive buffer once, for
+example, but requires the application to return each fragment after
+use~\cite{devmem}.
 
 \subsection{Deployment requirements}
 \label{sec:background:deployment}
 
-The last two columns distinguish the support a driver must provide
-from the features a device must have.
-For example, IO-Lite's driver must identify the stream before placing
-payload in a pool accessible to its readers~\cite{iolite}. Linux's
-hardware-assisted receive relies on the NIC to separate headers from
-payload and steer selected flows to dedicated queues~\cite{zcrx,zcrxreg}.
-TCP receive mapping is \emph{Conditional} because only full, suitably
-aligned payload pages can be mapped~\cite{tcpmmap}.
+The last two columns distinguish driver support from device features.
+On receive, the hardware requirements depend in part on when the
+destination must be known. IO-Lite needs the stream identity to choose
+a buffer pool before placing the payload~\cite{iolite}. Linux's
+hardware-assisted receive asks the NIC to steer flows to dedicated queues
+and separate headers from payload~\cite{zcrx,zcrxreg}. TCP receive
+mapping is \emph{Conditional} because it needs full, suitably aligned
+payload pages~\cite{tcpmmap}.
 
-In \sys, the network stack identifies the receiving socket after the
-packet is in memory. Both modes therefore work on ordinary NICs.
-Named receive uses the buffers the stock driver already supplies.
-Mapped receive requires the driver to draw buffers from the dedicated
-I/O area. The kernel keeps its control state outside that area, but
-the area can carry other services' traffic, so only a privileged
-application may map it. Table~\ref{tab:capabilities} describes the two
-modes as designed. Section~\ref{sec:impl} reports which TCP, UDP, and
-block I/O paths have been implemented and tested.
+In \sys, the stack identifies the receiving socket after the packet
+reaches kernel memory. Both modes therefore work on ordinary NICs,
+but they differ in what they ask of the driver. Named receive
+uses the kernel buffers a stock driver already supplies. Mapped receive
+requires the driver to draw buffers from a dedicated I/O area. The
+kernel keeps its control state outside the area, and only a privileged
+application may map it because it can hold traffic for other services.
+The \sys rows describe the design. Section~\ref{sec:impl} gives the
+implementation and test coverage for TCP, UDP, and block I/O.
