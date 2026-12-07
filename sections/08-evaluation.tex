@@ -94,11 +94,13 @@ and eight each hold eight connections over four NICs. Rate rows: the Gbit/s the
 workers carry. Ratio rows: the host CPU per
 delivered GB of named and of mapped as a ratio to the best existing
 mechanism at that size, with its value; the dashed line is one. Named is
-blue with circles and mapped is vermillion with squares. The existing
+blue with circles and mapped is vermillion with squares. On receive the
+dashed vermillion line is a mapped receiver that leases the stream as
+slots, with no object. The existing
 zero-copy mechanisms have open marks, and the black dash-dotted line is
 the cheaper copying mode. Thin lines are the paths that take the stream
 and do no work per message; under 16\KiB the ratio is to the cheapest
-path that takes a message. The gray line is a control: a relay that
+path that finds each message. The gray line is a control: a relay that
 sends mapped memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
@@ -116,10 +118,13 @@ to move more. Sending objects, one worker carries 41 to 42\,Gbit/s at
 16\KiB, where the copying senders carry 24 and \sendzc from a
 registered buffer 35. At 64\KiB every zero-copy sender carries 51 to
 58\,Gbit/s, which is what the path carries, and an object sender does
-it with under half of its core. Receiving objects, the worker takes 52 to 61\,Gbit/s at 16
-and 64\KiB, where the copying receives take 24 to 33 and \recvzc 28 to
-29. Forwarding, it carries 30 to 35\,Gbit/s, against 14 for the copying
-relay and 18 to 20 for the \sendzc relay; \splice, which moves the
+it with under half of its core. Receiving, the copying receives take 23
+to 36\,Gbit/s at every message size and \recvzc 28 to 29. A worker that
+receives objects takes 43 to 44 at 4\KiB and 49 to 58 at 16 and
+64\KiB. One that leases the stream as slots of the mapped area and
+returns them in batches, with no object, takes 67 to 76 at every size. Forwarding at 16 and 64\KiB, a
+worker carries 29 to 35\,Gbit/s, against 13 to 14 for the copying
+relay and 17 to 20 for the \sendzc relay; \splice, which moves the
 stream with no message boundaries, carries 36.
 
 \emph{Small messages: the work per message.} Up to 1\KiB the stack's
@@ -127,43 +132,48 @@ work per message is the cost, and a few hundred bytes cost less to copy
 than to reference. An object send therefore copies a payload of up to
 256\,B into the packet. Up to 1\KiB named and mapped cost 0.97 to 1.05
 of the cheapest existing sender on one worker and 0.53 to 0.96 on
-eight. Receive gains the most at these sizes, because one call
-returns a vector of messages on the pages they arrived on. At 64 and
-256\,B named and mapped carry 1.8 to 2.9 times what the copying receive
-carries, at 0.37 to 0.59 of its CPU per GB; at 1 and 4\KiB they cost
-0.66 to 0.82 of it. From 256\,B to 4\KiB a relay built on that receive
-costs 0.48 to 0.97 of the cheapest existing relay that takes a message.
-At 64\,B it costs 0.66 to 0.67 of it on one worker and 1.06 to 1.16 on
-eight. An application need not pay that. The ones below copy a payload
-this small, as they did before.
+eight. On receive the application chooses how it takes the stream. The
+copying receivers take it as it comes, up to 64\KiB at a call, and find
+the messages in it themselves. A mapped receiver that leases slots takes
+it the same way, without the copy: it costs 0.65 to 0.68 of the copying
+receive at every message size on one worker and 0.76 to 0.89 on eight. A receiver that asks for
+an object for each message pays for each one: 3.8 to 4.8 times the
+copying receive at 64\,B, 1.9 to 2.3 times at 256\,B and 1.3 to 1.5
+times at 1\KiB. At 4\KiB an object costs what the copy costs, 0.86 to
+1.03 of it, and from 16\KiB less, 0.79 to 0.96. An application need not
+pay for an object that it does not use. The ones below copy a payload
+this small, as they did before. A relay does work for each message
+however it receives: it finds the message and sends it. Up to 4\KiB a
+named or a mapped relay costs 0.65 to 0.97 of the cheapest existing
+relay that finds each message on one worker, and 0.56 to 1.04 on eight.
 
 \emph{Large messages: least CPU.} As the message grows, the copy becomes
 most of the copying path's cost and the lines separate. On one worker at
 16 and 64\KiB, named and mapped cost 0.50 to 0.69 of the copying send,
-0.68 to 0.81 of the copying receive and 0.71 to 0.74 of the copying
+0.79 to 0.87 of the copying receive and 0.69 to 0.71 of the copying
 relay. They cost less than each existing
 zero-copy path but one: 0.65 to 0.88 of \sendzc from a registered
-buffer, 0.55 to 0.64 of \msgzc, 0.89 to 0.92 of the \sendzc relay, 0.39
-to 0.45 of the mapped receive, and 0.72 to 0.81 of \recvzc, which copies
+buffer, 0.55 to 0.64 of \msgzc, 0.86 to 0.95 of the \sendzc relay, 0.41
+to 0.46 of TCP's mapped receive, and 0.75 to 0.82 of \recvzc, which copies
 on this device. \splice is level, at 0.93 to 1.03; it moves the same
 pages through a pipe, one stream at a time. With eight workers every
 sender carries 50 to 58\,Gbit/s from 4\KiB, every receiver 72 to 76 and
-every relay 38 to 47, and the cost is what differs. From 4\KiB named
-and mapped cost 0.32 to 0.46 of the copying send, 0.79 to 0.92 of the
-copying receive and 0.43 to 0.50 of the copying relay. At 16 and
+every relay 39 to 49, and the cost is what differs. From 4\KiB named
+and mapped cost 0.32 to 0.46 of the copying send, 0.86 to 1.03 of the
+copying receive and 0.42 to 0.57 of the copying relay. At 16 and
 64\KiB they cost 0.54 to 0.67 of \sendzc from a registered buffer, which
-is the cheapest existing sender there, 0.61 to 0.73 of the \sendzc
-relay and 0.87 to 0.95 of \splice. At those sizes a host that sends
+is the cheapest existing sender there, 0.60 to 0.73 of the \sendzc
+relay and 0.82 to 1.02 of \splice. At those sizes a host that sends
 objects fills its path with 0.7 to 0.8 of a core, where one that copies
 uses 1.6 to 2.1 cores and one that sends with \sendzc 1.1 to 1.5. An
 object send needs neither a pinned buffer nor a notification, because an
 object is already kernel memory.
 
 \emph{Two modes: one curve.} The named and the mapped lines follow each
-other. In 34 of the figure's 36 cells their costs are within 10\% of
-each other. The other two are send at 64\KiB, where the path bounds
-both senders: there the mapped one costs 0.87 of the named one on one
-worker and 1.19 on eight.
+other. Across the figure's 36 cells the mapped cost is 0.86 to 1.19 of
+the named cost, and in 29 of them the two are within 10\% of each
+other. In the other seven neither mode is ahead: mapped costs less in
+four and named in three.
 Both send the same kernel pages. They differ in how the application reaches the bytes, and
 that costs nothing while the application does not read them.
 
@@ -249,14 +259,15 @@ costs 0.87 to 1.16 of the cheapest existing relay on one worker and
 \paragraph{A program that reads the data.} Removing a copy helps only if
 the application does not then touch the bytes. zIO loses its gain once
 an application accesses more than a few percent of the data whose copy
-it skipped~\cite{zio}. A relay usually reads a header. With 64\KiB
-messages on eight workers, a named or a mapped relay that reads the
-first 64\,B of each message costs 0.50 of the copying relay and 0.65 to
-0.66 of the \sendzc relay, the cheapest existing relay that can read
-what it forwards. The worst case is a relay that reads every byte. A
-mapped relay reads in place and costs 0.71 of the copying relay and
-1.04 of the \sendzc relay, which reads in its own buffer. A named relay
-copies out what it reads and costs 0.83 and 1.21. Reading and writing
+it skipped~\cite{zio}. A relay usually reads a header. On eight
+workers, a named or a mapped relay that reads the first 64\,B of each
+message costs 0.56 to 0.75 of the cheapest existing relay that can read
+what it forwards, from 4\KiB to 64\KiB. Up to 1\KiB, where the copy it
+saves is small, it costs 1.07 to 1.32 of it. The worst case is a relay
+that reads every byte. With 64\KiB messages a
+mapped relay reads in place and costs 0.66 of the copying relay and
+0.88 of the \sendzc relay, which reads in its own buffer. A named relay
+copies out what it reads and costs 0.79 and 1.05. Reading and writing
 the mapped area runs at the rate of private memory, within 1\% from
 4\KiB to 1\MiB, so access in place has no cost of its own.
 
@@ -418,7 +429,7 @@ work.
 The results agree from the mechanisms to the applications. Where the
 copy is small, an application that lends copies it as before and costs
 what the copying program costs. Where it is large, named and mapped cost
-less than every copying path, and less than \msgzc, \sendzc and the
+less than every copying path, and less than \msgzc, \sendzc and TCP's
 mapped receive, with neither the pin nor the notification of \sendzc.
 They are level with \splice without its pipe, and they
 are so on a device that offers the kernel no help. The two modes perform
