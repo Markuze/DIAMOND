@@ -4,206 +4,57 @@
 \label{sec:borrowing}
 
 Reusing I/O data safely requires rules for who may access the bytes and
-when their memory can be reused. This section compares how existing
-interfaces define those rules and what they require from applications,
+when their memory can be reused. Table~\ref{tab:capabilities} compares
+how existing interfaces define those rules and what they require from applications,
 drivers, and hardware. These tradeoffs provide the context for \sys's
 design.
 
-\subsection{Comparison criteria}
+\subsection{Capabilities}
 \label{sec:background:criteria}
 
-To \emph{reuse payload in later I/O} (Table~\ref{tab:capabilities}), the
-key-value store can retain a file range, cached NIC buffer, or \sys handle.
-\splice and \code{tee} expose only the pipe's front. Send-only calls take
-existing buffers, and sockmap exposes no value to retain.
+For the key-value store, the first two capability columns ask whether
+it can retain a value for later replies and whether one reference can
+cover the whole value. Suppose a value arrives in
+three TCP segments. With PASTE's netmap-based interface, the store
+keeps three buffer references and supplies spares so the device can
+continue receiving~\cite{paste}. In either \sys mode, the store
+specifies the value's length and gets one handle for all three segments.
+An initial copy gives the store another way to choose those boundaries,
+as in zIO on Linux and nicmem's nmKVS cache (\emph{Copy-in})~\cite{zio,nicmem}.
 
-\emph{Flexible object boundaries} let one reference name a value across
-pages or packets. \emph{Per fragment} means the store tracks each piece
-to retain the value. \recvzc returns one contiguous range per completion,
-and devmem TCP reports each device-memory fragment by offset and
-length~\cite{zcrx,devmem}.
+In \sys's named mode, the store uses its handle to send the value
+or inspect selected fields. In mapped mode, it uses the same handle
+for replies and can also edit the value in place when it has
+exclusive use of the bytes. In both modes, the kernel decides when to
+recycle the pages. For example, if the store evicts a value after a
+reply has acquired its own
+reference, it can release the handle while TCP still holds the pages
+it needs to finish that reply.
 
-PASTE's netmap-based TCP interface exposes one slot per in-order segment.
-A \code{SET} spanning three segments thus requires three buffer
-references~\cite{paste}. In either \sys mode, the store supplies the
-value length and gets one handle for later \code{GET}s. IO-Lite joins
-buffer slices into one aggregate~\cite{iolite}. File ranges and subranges
-of aligned direct reads can span pages. TCP receive mapping skips partial
-payload pages~\cite{tcpmmap}.
+\emph{Static page setup} means that transfers need no new pins on
+application pages and no changes to the application's payload mappings.
+A buffer set up once can still require work on every receive.
+Device-memory TCP, for example, binds its receive buffer at setup, but
+the application must return each fragment after use~\cite{devmem}.
 
-\emph{Copy-in} applies to nmKVS, which copies hot values into NIC
-memory~\cite{nicmem}. With zIO on Linux, the socket copies the value into
-the unmodified store for later replies. zIO can skip later full-page
-copies by leaving intermediate pages unmapped until accessed. An edit
-can create a private copy~\cite{zio}.
+\subsection{Deployment requirements}
+\label{sec:background:deployment}
 
-Both \sys modes provide \emph{kernel-managed buffer lifetime}. The store
-can release its handle on eviction while TCP still uses the pages, which
-the kernel recycles after their last use. zIO's library manages its tracked
-buffers. In PASTE, the store supplies spares and later returns retained
-buffers to the pool~\cite{paste}.
+The last two columns distinguish the support a driver must provide
+from the features a device must have.
+For example, IO-Lite's driver must identify the stream before placing
+payload in a pool accessible to its readers~\cite{iolite}. Linux's
+hardware-assisted receive relies on the NIC to separate headers from
+payload and steer selected flows to dedicated queues~\cite{zcrx,zcrxreg}.
+TCP receive mapping is \emph{Conditional} because only full, suitably
+aligned payload pages can be mapped~\cite{tcpmmap}.
 
-\emph{Write access} asks whether an application can modify the payload
-in place in a supported configuration. The application must preserve
-bytes still in use by I/O. IO-Lite permits writes only to an exclusively
-held buffer. For devmem TCP, the buffer provider must expose a writable
-CPU mapping. In \sys, an unprivileged store can read by handle, and a
-privileged mapper can also edit the value in place.
-
-\emph{Static page setup} means the I/O path needs no new pins on
-application pages and no changes to application payload mappings during
-a transfer. Paths that keep payload in the kernel qualify. In \sys,
-named mode leaves payload unmapped and mapped mode reuses one area.
-Both take references to keep pages live.
-
-Ordinary \msgzc and \sendzc pin pages per zero-copy send. When a direct
-read and the subsequent \sendzc both use fixed-buffer operations, the
-pages are pinned once at registration~\cite{msgzerocopy,sendzcdoc}.
-\recvzc reuses its registered
-pool, and devmem TCP receives into a buffer bound at setup~\cite{zcrx,devmem}.
-TCP receive mapping installs pages as data arrives~\cite{tcpmmap}.
-IO-Lite caches mappings but can install one during a transfer~\cite{iolite}.
-zIO can change mappings while tracking copies~\cite{zio}.
-
-\emph{No driver integration} means standard driver operations suffice.
-A dedicated feature counts as integration even if it ships in Linux.
-Named receive works with the stock driver. Mapped receive needs the
-driver to supply buffers from the dedicated area.
-
-A \emph{hardware agnostic} path works on ordinary devices, including NICs
-that write packets to host memory before the driver sees their headers.
-IO-Lite needs the stream identity before placement to avoid copying the
-bytes into a pool accessible to their readers~\cite{iolite,fbufs}. In
-both \sys modes the stack selects the socket after arrival. Named mode
-grants a handle to the recipient's bytes. The
-privileged mapper can access all flows in its area. PASTE also selects
-the socket after placement in a shared pool~\cite{paste}.
-
-Linux's hardware-assisted receive paths require NIC header splitting and
-flow steering. TCP receive mapping is \emph{Conditional} because it needs
-full, aligned payload pages. The upstream physical-NIC example uses header
-splitting to produce that layout~\cite{tcpmmap}. The nicmem cache requires
-exposed NIC memory. PASTE's network path works with ordinary DRAM, while
-persistence requires nonvolatile memory~\cite{paste}.
-
-The \sys rows describe the object design. TCP captures values by length,
-UDP preserves datagram boundaries, and block reads obey device alignment limits. The
-measured mapped UDP relay returns leased slots after the send releases
-them. Mapped datagram objects and mapped block I/O remain design
-extensions (\S\ref{sec:impl}). TCP sends may copy on routes without
-scatter/gather~\cite{msgzerocopy}. Direct I/O requires file-system or
-device support~\cite{openapi}.
-
-\subsection{Payload access and isolation}
-\label{sec:borrowing:services}
-\label{sec:borrowing:gap}
-
-An I/O interface must define how the store can access the value
-identified by its reference. The store can forward a value unchanged
-without reading it, but verifying a field or updating a record requires
-access to its contents.
-
-The amount of memory exposed by that access matters. A TCP value can
-start or end partway through a memory page, and a UDP datagram can share
-a page with other data. A checked read can return just the requested
-bytes. A page mapping exposes every byte on the mapped page. Whether
-other values or packet headers are visible depends on what shares it.
-
-Existing receive interfaces address this exposure in different ways.
-Linux's TCP receive mapping is read-only and accepts only full,
-suitably aligned payload pages. Other bytes must be consumed separately.
-The upstream example uses header splitting on a physical NIC to obtain
-this layout. The interface itself tests page eligibility and requires
-no flow steering~\cite{tcpmmap}. Linux's hardware-assisted
-zero-copy receive offers writable host buffers, but the stack treats
-the registered buffers as unreadable. The device must place headers in
-separate kernel memory. Dedicated queues and flow steering keep
-unrelated traffic out of the payload buffers, and registration requires
-network administration privilege~\cite{zcrx,zcrxreg}. Device-memory TCP
-receive also relies on header splitting and flow steering. The exported
-buffer can reside in host or device memory. Its provider determines
-whether the application can map and edit it on the CPU~\cite{devmem}.
-
-IO-Lite modified OS buffering and drivers to share buffers across I/O
-paths. Read permission covered every buffer in a pool. Shared buffers
-were immutable, but an application could modify an unshared buffer in
-place~\cite{iolite}. PASTE provided writable access through a netmap
-extension and driver support. Its network path works with ordinary
-DRAM and needs no hardware header splitting or flow steering. Persisting
-packets requires nonvolatile memory. To isolate independent mappers,
-the authors propose partitioning the NIC's DMA targets~\cite{paste}.
-
-On-NIC memory offers another placement option. The nicmem design
-exposes device memory for applications to map and manage. Its nmNFV
-path keeps received payload on the NIC using hardware header splitting.
-Table~\ref{tab:capabilities} compares nicmem's evaluated nmKVS path,
-which copies hot values into NIC memory for repeated sends. The store's
-receive path still uses host memory~\cite{nicmem}.
-
-\sys provides both forms of access over kernel-owned buffers. In named
-mode, the kernel checks the handle and requested byte range without
-mapping the pages into the store. Inspecting a field copies just the
-requested bytes. Named access needs only ordinary socket permissions
-and a stock driver for network receive. Mapped mode gives the store
-writable access to a dedicated I/O area. Kernel control state and the
-header copies used for parsing stay private. The network stack can read
-the buffers and identify packet destinations after arrival, so mapped
-receive needs no hardware header splitting or flow steering. It still
-requires software driver integration. The mapping can also expose other
-services' payload in that area, so registering the area requires network
-administration privilege.
-
-\subsection{Retention and buffer reuse}
-\label{sec:borrowing:costs}
-
-Retaining data for later I/O is already possible. A file offset and
-length identify file-backed data for repeated \sendfile operations,
-provided the input file and output descriptor support the
-transfer~\cite{sendfileapi}. A pipe keeps bytes in arrival order.
-\code{tee} can duplicate references to a prefix without consuming it,
-but the store cannot seek to an arbitrary cached value in the
-pipe~\cite{spliceapi}. A sockmap can redirect socket
-streams through an attached BPF program without giving the application
-a handle to retain and resend a range~\cite{sockmap}.
-
-These interfaces impose different buffer-management duties. With TCP
-page remapping, the application manages its mappings; after unmapping,
-the kernel tracks any remaining page references~\cite{tcpmmap}.
-Hardware-assisted receive requires the application to return receive
-slots, and retaining a value in a slot reduces capacity for new
-arrivals~\cite{zcrx}. Device-memory TCP similarly requires releasing
-received fragments~\cite{devmem}.
-
-IO-Lite reclaimed shared buffers by reference count~\cite{iolite}.
-PASTE let a key-value store retain received values for later replies in
-mapped nonvolatile memory, without a block-device I/O path. The
-application replaced retained receive buffers with free buffers;
-fixed-size buffers could also leave unused space~\cite{paste}.
-
-In nmKVS, the application tracks sends from each hot value through a
-reference count and transmit-completion callbacks. It updates the NIC
-buffer only after those sends finish; meanwhile, a separate pending
-buffer holds a new value, and replies may copy from it. This permits
-reuse and writable access, but leaves safe buffer updates with the
-application~\cite{nicmem}.
-
-A storage-backed variant of the store can read a value directly into an
-aligned application buffer and send it from there on later
-hits~\cite{openapi,sendzcdoc}. The fixed-buffer form of \sendzc amortizes
-pinning across requests, but the pool remains pinned even while entries
-are idle. By comparison, default \sendzc and \msgzc pin pages for each
-send that uses their zero-copy path~\cite{msgzerocopy,sendzcdoc}.
-
-Several \code{GET}s can send from one unchanged application buffer
-concurrently. Before refilling it, however, the store must account for
-every device operation and send still using those bytes. Fixed-buffer
-sends still report when the bytes can be overwritten~\cite{sendzcdoc}.
-File-backed data must likewise
-remain unchanged while a zero-copy send uses it~\cite{sendfileapi}.
-
-In \sys, the kernel tracks outstanding uses and controls page
-reclamation. Retaining a small range can keep a larger buffer live, and
-some inputs still require copying. A mapped application must preserve
-bytes used by I/O, and block I/O in either mode requires a layout the
-device accepts. Section~\ref{sec:lending} explains the separate handle,
-operation, and page lifetimes behind both modes.
+In \sys, the network stack identifies the receiving socket after the
+packet is in memory. Both modes therefore work on ordinary NICs.
+Named receive uses the buffers the stock driver already supplies.
+Mapped receive requires the driver to draw buffers from the dedicated
+I/O area. The kernel keeps its control state outside that area, but
+the area can carry other services' traffic, so only a privileged
+application may map it. Table~\ref{tab:capabilities} describes the two
+modes as designed. Section~\ref{sec:impl} reports which TCP, UDP, and
+block I/O paths have been implemented and tested.
