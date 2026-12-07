@@ -3,12 +3,11 @@
 \section{Background and Related Work}
 \label{sec:borrowing}
 
-Copying payload across the kernel boundary consumes CPU cycles and memory bandwidth. 
-Zero-copy I/O can save both, but its benefit depends on the work required to share the bytes safely. 
-An interface may pin pages for each transfer or require the application to track when a
-buffer can be reused. Table~\ref{tab:capabilities} compares how
-existing interfaces support payload reuse, how they control access
-and buffer lifetime, and what they require from drivers and hardware.
+Copying payload across the kernel boundary consumes CPU cycles and memory bandwidth.
+Zero-copy I/O can save both, but realizing those savings involves tradeoffs.
+For example, sending directly from application memory may require the kernel to pin pages for each transfer.
+On receive, placing data directly in application buffers may require a network device that can separate headers from payload.
+Table~\ref{tab:capabilities} compares what each interface lets applications do with the data, the work it leaves to them, and the support it requires from drivers and hardware.
 
 \subsection{Capabilities}
 \label{sec:background:criteria}
