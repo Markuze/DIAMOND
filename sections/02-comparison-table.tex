@@ -71,9 +71,10 @@ nicmem~\cite{nicmem}
   & \yes & \yes & \yes & \yes & \yes & \no & \yes \\
 \bottomrule
 \end{tabular}
-\caption{How Linux interfaces, prior systems, and \sys represent and reuse
-I/O payload. The last two columns give driver and hardware requirements.
-\yes{} = yes, \no{} = no, N/A = not applicable. Qualified entries are
-explained in \S\ref{sec:background:criteria}.}
+\caption{Payload reuse and deployment requirements. Both \sys modes let
+applications retain a value by handle while the kernel manages its pages.
+Named receive uses stock drivers. Mapped receive requires driver integration
+for writable access. \yes{} = yes, \no{} = no, N/A = not applicable.
+See \S\ref{sec:background:criteria} for qualifications.}
 \label{tab:capabilities}
 \end{table*}
