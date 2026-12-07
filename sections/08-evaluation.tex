@@ -224,8 +224,11 @@ by handle. The mapped relay sends directly from receive slots with
 them. Named objects originate on receive, so the send-only test has no
 named row. Sending from the mapped pool with \sendzc costs what sending
 from a registered buffer costs, within 4\% at every size. Up to
-8160\,B a copy is cheaper than either: both cost 1.4 to 2.4 times
-\code{sendmmsg}, which copies 32 datagrams in a call. With segmentation
+8160\,B both cost 1.4 to 2.4 times \code{sendmmsg}, which copies 32
+datagrams in a call. These runs leave the socket buffer at its default,
+which refuses up to three zero-copy sends for every four it accepts and
+none of \code{sendmmsg}'s. \todomi{both zero-copy senders with a socket
+buffer that refuses no send} With segmentation
 offload a send carries eight datagrams, and eight workers hand their
 NICs 97\,Gbit/s without a copy against 87 for \code{sendmmsg}, at 0.80
 of its CPU per GB. A receiver follows the datagram's size.
