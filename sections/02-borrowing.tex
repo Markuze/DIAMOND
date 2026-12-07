@@ -9,24 +9,11 @@ interfaces define those rules and what they require from applications,
 drivers, and hardware. These tradeoffs provide the context for \sys's
 design.
 
-The key-value store in our example receives a new value when a client
-issues a SET. The store then records a reference to the value, e.g., a
-pointer or a handle, in its index under that key. When a later GET for
-the same key results in a cache hit, the store uses this reference to
-locate the value's buffer and send the value to the client.
-
-For a zero-copy reply, the kernel sends the value directly from the
-buffer identified by this reference. If the store removes the value
-from its cache while a reply is in progress, deleting the index entry
-does not end the kernel's use of the buffer. The buffer must remain in
-memory, with its contents unchanged, for as long as any reply uses it.
-The index entry and the buffer therefore have distinct lifetimes.
-
 \subsection{Comparison criteria}
 \label{sec:background:criteria}
 
 To \emph{reuse payload in later I/O} (Table~\ref{tab:capabilities}), the
-store can retain a file range, cached NIC buffer, or \sys handle.
+key-value store can retain a file range, cached NIC buffer, or \sys handle.
 \splice and \code{tee} expose only the pipe's front. Send-only calls take
 existing buffers, and sockmap exposes no value to retain.
 
