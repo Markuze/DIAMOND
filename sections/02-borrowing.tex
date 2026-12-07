@@ -3,11 +3,13 @@
 \section{Background and Related Work}
 \label{sec:borrowing}
 
-Reusing I/O data safely requires rules for who may access the bytes and
-when their memory can be reused. Table~\ref{tab:capabilities} compares
-how existing interfaces define those rules and what they require from applications,
-drivers, and hardware. These tradeoffs provide the context for \sys's
-design.
+Copying payload across the kernel boundary consumes CPU cycles and
+memory bandwidth. Zero-copy I/O can save both, but its benefit depends
+on the work required to share the bytes safely. An interface may pin
+pages for each transfer or require the application to track when a
+buffer can be reused. Table~\ref{tab:capabilities} compares how
+existing interfaces support payload reuse, how they control access
+and buffer lifetime, and what they require from drivers and hardware.
 
 \subsection{Capabilities}
 \label{sec:background:criteria}
