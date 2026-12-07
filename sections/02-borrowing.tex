@@ -63,12 +63,20 @@ held buffer. For devmem TCP, the buffer provider must expose a writable
 CPU mapping. In \sys, an unprivileged store can read by handle, and a
 privileged mapper can also edit the value in place.
 
-\emph{Static page mapping} means successive transfers use already-mapped
-pages. Zero-copy send reuses the sender's mapping even with per-send
-pinning. \sys maps one area across objects in mapped mode and no payload
-in named mode. TCP receive mapping installs pages as data arrives~\cite{tcpmmap}.
-IO-Lite caches mappings~\cite{iolite}. A persistent devmem TCP mapping
-depends on the provider~\cite{devmem}.
+\emph{Static page setup} means the I/O path needs no new pins on
+application pages and no changes to application payload mappings during
+a transfer. Paths that keep payload in the kernel qualify. In \sys,
+named mode leaves payload unmapped and mapped mode reuses one area.
+Both take references to keep pages live.
+
+Ordinary \msgzc and \sendzc pin pages per zero-copy send. When a direct
+read and the subsequent \sendzc both use fixed-buffer operations, the
+pages are pinned once at registration~\cite{msgzerocopy,sendzcdoc}.
+\recvzc reuses its registered
+pool, and devmem TCP receives into a buffer bound at setup~\cite{zcrx,devmem}.
+TCP receive mapping installs pages as data arrives~\cite{tcpmmap}.
+IO-Lite caches mappings but can install one during a transfer~\cite{iolite}.
+zIO can change mappings while tracking copies~\cite{zio}.
 
 \emph{No driver integration} means standard driver operations suffice.
 A dedicated feature counts as integration even if it ships in Linux.

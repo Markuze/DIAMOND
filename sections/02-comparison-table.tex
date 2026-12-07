@@ -23,23 +23,23 @@
  & \multicolumn{5}{c}{Capabilities} & \multicolumn{2}{c}{Deployment} \\
 \cmidrule(lr){2-6}\cmidrule(l){7-8}
 Mechanism & Reuse payload in later I/O & Flexible object boundaries & Kernel-managed buffer lifetime
-  & Write access & Static page mapping & No driver integration & Hardware agnostic \\
+  & Write access & Static page setup & No driver integration & Hardware agnostic \\
 \midrule
 \multicolumn{8}{@{}l}{\emph{Interfaces in unmodified Linux}} \\
 \msgzc, \sendzc~\cite{msgzerocopy,sendzcdoc}
-  & N/A & N/A & \no & \yes & \yes & \yes & \yes \\
+  & N/A & N/A & \no & \yes & \no & \yes & \yes \\
 \capabilityrowrule
 \splice, \code{tee}~\cite{spliceapi}
-  & FIFO only & \no & \yes & \no & N/A & \yes & \yes \\
+  & FIFO only & \no & \yes & \no & \yes & \yes & \yes \\
 \capabilityrowrule
-Direct I/O + fixed-buffer \sendzc~\cite{openapi,sendzcdoc}
+Direct read + \sendzc (both fixed-buffer)~\cite{openapi,sendzcdoc}
   & \yes & \yes & \no & \yes & \yes & \yes & \yes \\
 \capabilityrowrule
 File + \sendfile~\cite{sendfileapi}
-  & \yes & \yes & \yes & \no & N/A & \yes & \yes \\
+  & \yes & \yes & \yes & \no & \yes & \yes & \yes \\
 \capabilityrowrule
 sockmap~\cite{sockmap}
-  & \no & N/A & N/A & \no & N/A & \yes & \yes \\
+  & \no & N/A & N/A & \no & \yes & \yes & \yes \\
 \capabilityrowrule
 TCP receive mapping~\cite{tcpmmap}
   & \yes & \no & \yes & \no & \no & \yes & Conditional \\
@@ -48,7 +48,7 @@ TCP receive mapping~\cite{tcpmmap}
   & \yes & Per fragment & \no & \yes & \yes & \no & \no \\
 \capabilityrowrule
 devmem TCP~\cite{devmem}
-  & \yes & Per fragment & \no & \yes & Conditional & \no & \no \\
+  & \yes & Per fragment & \no & \yes & \yes & \no & \no \\
 \midrule
 \multicolumn{8}{@{}l}{\emph{Prior research systems}} \\
 zIO (Linux)~\cite{zio}
@@ -58,14 +58,14 @@ PASTE~\cite{paste} (Netmap-based)
   & \yes & Per fragment & \no & \yes & \yes & \no & \yes \\
 \capabilityrowrule
 IO-Lite~\cite{iolite}
-  & \yes & \yes & \yes & \yes & Cached & \no & \no \\
+  & \yes & \yes & \yes & \yes & \no & \no & \no \\
 \capabilityrowrule
 nicmem~\cite{nicmem}
   & \yes & Copy-in & \no & \yes & \yes & \no & \no \\
 \midrule
 \multicolumn{8}{@{}l}{\emph{\sys object design}} \\
 \textbf{Named mode}
-  & \yes & \yes & \yes & \no & N/A & \yes & \yes \\
+  & \yes & \yes & \yes & \no & \yes & \yes & \yes \\
 \capabilityrowrule
 \textbf{Mapped mode}
   & \yes & \yes & \yes & \yes & \yes & \no & \yes \\
