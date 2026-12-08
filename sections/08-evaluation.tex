@@ -403,7 +403,11 @@ under a ceiling of 42, and they differ in what a delivered GB costs.
 With lent buffers HAProxy costs 0.77 to 0.81 of its copying self at
 64\KiB, 0.66 to 0.72 at 256\KiB and 0.58 to 0.64 at 1\MiB. Against
 \splice, the best that HAProxy has today, named costs 0.92 to 0.93 at
-64 and 256\KiB and 0.79 at 1\MiB, and mapped 0.87 to 1.01. FastClick
+64 and 256\KiB and 0.79 at 1\MiB, and mapped 0.87 to 1.01. The lending
+variants hold a reply over 64\KiB until 256\KiB have arrived or
+12\,ms have passed, and the stock ones forward as data arrives; without
+that wait named costs 0.69 of copying and 0.95 of \splice at 1\MiB, and
+at 256\KiB the wait changes nothing. FastClick
 bypasses the kernel and costs a quarter of any kernel balancer for small
 replies. From 64\KiB it carries 32 to 33\,Gbit/s where HAProxy with lent
 buffers carries 38 to 41, and at 1\MiB named costs 0.84 and mapped 0.92
