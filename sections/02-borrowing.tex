@@ -12,58 +12,62 @@ Table~\ref{tab:capabilities} compares such tradeoffs offered by different interf
 \subsection{Capabilities and limitations}
 \label{sec:background:criteria}
 
-\paragraph{Reuse payload in later I/O.} An interface can forward bytes
-without copying them and still give the application no reference it can
-use again. Both \sys modes let the application retain a byte range by
-handle and submit it for later I/O. For pipes, \emph{FIFO only} means
-that \splice and \code{tee} can reuse bytes at the front of the pipe~\cite{spliceapi}.
+\paragraph{Reuse payload in later I/O.} Retaining payload lets a later
+operation use the same bytes without first copying them into a new
+buffer. In both \sys modes, the application can submit a retained byte
+range by handle. Pipe-based reuse is \emph{FIFO only} because \splice and
+\code{tee} operate on bytes at the front of the pipe~\cite{spliceapi}.
 
 \paragraph{Flexible object boundaries.} A record can begin partway
-through one TCP segment and end in another. With flexible object
-boundaries, the application can retain the whole record with a single
-reference, even if its bytes occupy several memory pages.
-Table~\ref{tab:capabilities} marks \recvzc, devmem TCP, and PASTE as
-\emph{Per fragment} because the application must track each received
-piece of the record separately~\cite{zcrx,devmem,paste}. For example,
-if the record spans three TCP segments, PASTE's netmap-based interface
-gives the application three buffers to retain. The application supplies
-a spare for each buffer it keeps so the device can receive new packets.
-In either \sys mode, one handle covers the same record.
-The \emph{Copy-in} entries obtain flexible boundaries through an
-initial copy, as in zIO on Linux and nicmem's nmKVS path~\cite{zio,nicmem}.
+through one TCP segment and end in another. With flexible boundaries,
+the application tracks one reference for the whole record, however
+many packets or memory pages hold its bytes. With \recvzc, devmem TCP,
+and PASTE, the application must keep a separate reference for each
+piece it retains (\emph{Per fragment})~\cite{zcrx,devmem,paste}.
+For example, if the record spans three TCP segments, PASTE's
+netmap-based interface gives the application three buffers to retain.
+The application supplies a spare for each buffer it keeps so new packets can arrive.
+In either \sys mode, one handle covers the same record. \emph{Copy-in}
+denotes interfaces that obtain flexible boundaries through an initial
+copy, as in zIO on Linux and nicmem's nmKVS path~\cite{zio,nicmem}.
 
-\paragraph{Kernel-managed buffer lifetime.} In both \sys modes, the
-application can release its handle once outstanding operations have
-acquired their own references. The kernel keeps the pages those
-operations still need and recycles them after their last use.
+\paragraph{Kernel-managed buffer lifetime.} Once outstanding operations
+have acquired their own references, the application can release its
+\sys handle without waiting for I/O to finish. In both modes, the
+kernel keeps the pages available and recycles them after their last use.
 
-\paragraph{Write access.} In named mode, an unprivileged application
-can read or send a range by handle. In mapped mode, an application with
-exclusive use of the bytes can also edit them in place. Mapping the
-area requires privilege because it can expose other services' traffic.
-Kernel control state stays outside the area.
+\paragraph{Write access.} Updating a field in place can avoid copying
+a record into a writable buffer. In named mode, an unprivileged
+application can read or send a range by handle. Mapped mode also lets
+a privileged application edit the bytes when it has exclusive use of
+them. The mapping can expose other services' traffic, while kernel
+control state stays outside the area.
 
-\paragraph{Static page setup.} A transfer requires no new pins on
-application pages and no changes to the application's payload mappings.
-Even with this setup, the application may still have to return buffers.
-Device-memory TCP binds its receive buffer once, for example, but
-requires the application to return each fragment after use~\cite{devmem}.
+\paragraph{Static page setup.} Static setup avoids the cost of pinning
+application pages or changing the application's payload mappings on
+each transfer. The application
+may still have to return buffers. Device-memory TCP binds its receive
+buffer once but requires the application to return each fragment after
+use~\cite{devmem}.
 
 \subsection{Deployment requirements}
 \label{sec:background:deployment}
 
-\paragraph{No driver integration.} Named receive uses the kernel
-buffers a stock driver already supplies. Mapped receive works on the
-same hardware but requires the driver to draw buffers from a dedicated
-I/O area.
+\paragraph{No driver integration.} Using standard driver operations
+avoids having to adapt each driver to the interface. Named receive
+uses the kernel buffers a stock driver already supplies. Mapped receive
+works on the same hardware but requires the driver to draw buffers from
+a dedicated I/O area.
 
-\paragraph{Hardware agnostic.} In both \sys modes, the stack identifies
-the receiving socket after the packet reaches kernel memory, so ordinary
-NICs suffice. IO-Lite needs the stream identity before placing the
-payload~\cite{iolite}. Linux's hardware-assisted receive asks the NIC
-to steer flows to dedicated queues and separate headers from
-payload~\cite{zcrx,zcrxreg}. TCP receive mapping is \emph{Conditional}
-because it needs full, suitably aligned payload pages~\cite{tcpmmap}.
+\paragraph{Hardware agnostic.} A receive path that works on ordinary
+NICs can be deployed even where hardware header splitting and flow
+steering are unavailable. In both \sys modes, the stack identifies
+the receiving socket after the packet reaches kernel memory. IO-Lite
+needs the stream identity before placing the payload~\cite{iolite}.
+Linux's hardware-assisted receive relies on the NIC to steer flows to
+dedicated queues and separate headers from payload~\cite{zcrx,zcrxreg}.
+TCP receive mapping is \emph{Conditional} because it needs full,
+suitably aligned payload pages~\cite{tcpmmap}.
 
-The \sys rows describe the design. Section~\ref{sec:impl} gives the
-implementation and test coverage for TCP, UDP, and block I/O.
+Section~\ref{sec:impl} explains which parts of the \sys design have
+been implemented and tested for TCP, UDP, and block I/O.
