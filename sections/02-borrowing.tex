@@ -42,8 +42,10 @@ until their last use and only then recycles them.
 \smallskip
 \noindent\textbf{Write access.} Updating a field in place can avoid copying
 an entire message into a writable buffer. \sys's named mode lets an
-unprivileged application read or send a byte range by handle. Its mapped mode also lets
-a privileged application edit the bytes. Importantly, kernel control state stays outside the area.
+unprivileged application read or send a byte range by handle. In mapped
+mode, a privileged application can also edit those bytes in place.
+The kernel dedicates the mapped area to I/O data and keeps its control
+state in private memory.
 
 \smallskip
 \noindent\textbf{Static page setup.} Static setup avoids the cost of pinning
