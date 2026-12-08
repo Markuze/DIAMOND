@@ -17,8 +17,9 @@ operation use the same bytes without first copying them into a new
 buffer. In both \sys modes, the application can submit a retained byte
 range by handle. 
 
-Pipe-based reuse is \emph{FIFO only} because \splice and
-\code{tee} operate on bytes at the front of the pipe~\cite{spliceapi}.
+With the pipe-based interfaces \splice and \code{tee}, each byte range
+must start at the front of the input pipe, so reuse is
+\emph{FIFO only}~\cite{spliceapi}.
 
 \smallskip
 \noindent\textbf{Flexible object boundaries.} A record can begin partway
