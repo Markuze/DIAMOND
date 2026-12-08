@@ -12,13 +12,16 @@ Table~\ref{tab:capabilities} compares such tradeoffs offered by different interf
 \subsection{Capabilities and limitations}
 \label{sec:background:criteria}
 
-\paragraph{Reuse payload in later I/O.} Retaining payload lets a later
+\noindent\textbf{Reuse payload in later I/O.} Retaining payload lets a later
 operation use the same bytes without first copying them into a new
 buffer. In both \sys modes, the application can submit a retained byte
-range by handle. Pipe-based reuse is \emph{FIFO only} because \splice and
+range by handle. 
+
+Pipe-based reuse is \emph{FIFO only} because \splice and
 \code{tee} operate on bytes at the front of the pipe~\cite{spliceapi}.
 
-\paragraph{Flexible object boundaries.} A record can begin partway
+\smallskip
+\noindent\textbf{Flexible object boundaries.} A record can begin partway
 through one TCP segment and end in another. With flexible boundaries,
 the application tracks one reference for the whole record, however
 many packets or memory pages hold its bytes. With \recvzc, devmem TCP,
@@ -31,19 +34,22 @@ In either \sys mode, one handle covers the same record. \emph{Copy-in}
 denotes interfaces that obtain flexible boundaries through an initial
 copy, as in zIO on Linux and nicmem's nmKVS path~\cite{zio,nicmem}.
 
-\paragraph{Kernel-managed buffer lifetime.} Once outstanding operations
+\smallskip
+\noindent\textbf{Kernel-managed buffer lifetime.} Once outstanding operations
 have acquired their own references, the application can release its
 \sys handle without waiting for I/O to finish. In both modes, the
 kernel keeps the pages available and recycles them after their last use.
 
-\paragraph{Write access.} Updating a field in place can avoid copying
+\smallskip
+\noindent\textbf{Write access.} Updating a field in place can avoid copying
 a record into a writable buffer. In named mode, an unprivileged
 application can read or send a range by handle. Mapped mode also lets
 a privileged application edit the bytes when it has exclusive use of
 them. The mapping can expose other services' traffic, while kernel
 control state stays outside the area.
 
-\paragraph{Static page setup.} Static setup avoids the cost of pinning
+\smallskip
+\noindent\textbf{Static page setup.} Static setup avoids the cost of pinning
 application pages or changing the application's payload mappings on
 each transfer. The application
 may still have to return buffers. Device-memory TCP binds its receive
@@ -53,13 +59,14 @@ use~\cite{devmem}.
 \subsection{Deployment requirements}
 \label{sec:background:deployment}
 
-\paragraph{No driver integration.} Using standard driver operations
+\noindent\textbf{No driver integration.} Using standard driver operations
 avoids having to adapt each driver to the interface. Named receive
 uses the kernel buffers a stock driver already supplies. Mapped receive
 works on the same hardware but requires the driver to draw buffers from
 a dedicated I/O area.
 
-\paragraph{Hardware agnostic.} A receive path that works on ordinary
+\smallskip
+\noindent\textbf{Hardware agnostic.} A receive path that works on ordinary
 NICs can be deployed even where hardware header splitting and flow
 steering are unavailable. In both \sys modes, the stack identifies
 the receiving socket after the packet reaches kernel memory. IO-Lite
