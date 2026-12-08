@@ -41,8 +41,8 @@ until their last use and only then recycles them.
 
 \smallskip
 \noindent\textbf{Write access.} Updating a field in place can avoid copying
-a record into a writable buffer. In named mode, an unprivileged
-application can read or send a range by handle. Mapped mode also lets
+an entire message into a writable buffer. \sys's named mode lets an
+unprivileged application read or send a byte range by handle. Its mapped mode also lets
 a privileged application edit the bytes when it has exclusive use of
 them. The mapping can expose other services' traffic, while kernel
 control state stays outside the area.
