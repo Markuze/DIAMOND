@@ -18,8 +18,11 @@ use again. Both \sys modes let the application retain a byte range by
 handle and submit it for later I/O. For pipes, \emph{FIFO only} means
 that \splice and \code{tee} can reuse bytes at the front of the pipe~\cite{spliceapi}.
 
-\paragraph{Flexible object boundaries.} One reference can name a range
-that spans packets or pages. With interfaces marked \emph{Per fragment},
+\paragraph{Flexible object boundaries.} A record can begin partway
+through one TCP segment and end in another. With flexible object
+boundaries, the application can retain the whole record with a single
+reference, even if its bytes occupy several memory pages.
+With interfaces marked \emph{Per fragment},
 the application must keep a separate reference to each piece it
 retains, as in \recvzc and devmem TCP~\cite{zcrx,devmem}. In PASTE's
 netmap-based interface, retaining three TCP segments means tracking
