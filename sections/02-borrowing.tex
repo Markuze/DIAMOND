@@ -20,7 +20,7 @@ With the pipe-based interfaces \splice and \code{tee}, each byte range
 must start at the front of the input pipe, so reuse is
 \emph{FIFO only}~\cite{spliceapi}.
 
-\smallskip
+\medskip
 \noindent\textbf{Flexible object boundaries.} An application message can begin partway
 through one TCP segment and end in another. With flexible boundaries, the application can use one reference for the entire message, even when its bytes span multiple packets or memory pages. With \recvzc, devmem TCP,
 and PASTE, the application must keep a separate reference for each
@@ -37,7 +37,7 @@ copy, as in zIO on Linux and nicmem's nmKVS path~\cite{zio,nicmem}.
 need a buffer after the application has finished with it. In both \sys
 modes, the application can release its handle as soon as each outstanding
 operation holds its own reference. The kernel keeps the pages available
-until their last use and then recycles them.
+until their last use and only then recycles them.
 
 \smallskip
 \noindent\textbf{Write access.} Updating a field in place can avoid copying
