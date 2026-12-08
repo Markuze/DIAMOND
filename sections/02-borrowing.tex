@@ -16,7 +16,10 @@ An interface can forward bytes without copying them and still give the
 application no reference it can use again. The first two capability
 columns therefore ask what the application can retain for later I/O
 and whether one reference can name a range spanning packets or pages.
-With PASTE's netmap-based interface, retaining three
+For interfaces marked \emph{Per fragment}, retaining a range that
+arrives in pieces requires the application to keep a separate reference
+to each piece. Both \recvzc and devmem TCP expose received data this
+way~\cite{zcrx,devmem}. In PASTE's netmap-based interface, retaining three
 TCP segments means tracking three buffers and supplying spares for new
 arrivals~\cite{paste}. In either \sys mode, one handle can name a
 range spanning all three segments. The \emph{Copy-in} entries in
