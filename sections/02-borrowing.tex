@@ -33,10 +33,11 @@ denotes interfaces that obtain flexible boundaries through an initial
 copy, as in zIO on Linux and nicmem's nmKVS path~\cite{zio,nicmem}.
 
 \smallskip
-\noindent\textbf{Kernel-managed buffer lifetime.} Once outstanding operations
-have acquired their own references, the application can release its
-\sys handle without waiting for I/O to finish. In both modes, the
-kernel keeps the pages available and recycles them after their last use.
+\noindent\textbf{Kernel-managed buffer lifetime.} A send or write may still
+need a buffer after the application has finished with it. In both \sys
+modes, the application can release its handle as soon as each outstanding
+operation holds its own reference. The kernel keeps the pages available
+until their last use and then recycles them.
 
 \smallskip
 \noindent\textbf{Write access.} Updating a field in place can avoid copying
