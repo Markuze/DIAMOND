@@ -7,7 +7,7 @@ Copying payload across the kernel boundary consumes CPU cycles and memory bandwi
 Zero-copy I/O can save both, but realizing those savings involves tradeoffs.
 For example, sending directly from application memory may require the kernel to pin pages for each transfer.
 On receive, placing data directly in application buffers may require a network device that can separate headers from payload.
-Table~\ref{tab:capabilities} compares what each interface lets applications do with the data, the work it leaves to them, and the support it requires from drivers and hardware.
+Table~\ref{tab:capabilities} compares the tradeoffwhat each interface lets applications do with the data, the work it leaves to them, and the support it requires from drivers and hardware.
 
 \subsection{Capabilities}
 \label{sec:background:criteria}
