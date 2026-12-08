@@ -16,22 +16,19 @@ Table~\ref{tab:capabilities} compares such tradeoffs offered by different interf
 operation use the same bytes without first copying them into a new
 buffer. In both \sys modes, the application can submit a retained byte
 range by handle. 
-
 With the pipe-based interfaces \splice and \code{tee}, each byte range
 must start at the front of the input pipe, so reuse is
 \emph{FIFO only}~\cite{spliceapi}.
 
 \smallskip
-\noindent\textbf{Flexible object boundaries.} A record can begin partway
-through one TCP segment and end in another. With flexible boundaries,
-the application tracks one reference for the whole record, however
-many packets or memory pages hold its bytes. With \recvzc, devmem TCP,
+\noindent\textbf{Flexible object boundaries.} An application message can begin partway
+through one TCP segment and end in another. With flexible boundaries, the application can use one reference for the entire message, even when its bytes span multiple packets or memory pages. With \recvzc, devmem TCP,
 and PASTE, the application must keep a separate reference for each
 piece it retains (\emph{Per fragment})~\cite{zcrx,devmem,paste}.
 For example, if the record spans three TCP segments, PASTE's
 netmap-based interface gives the application three buffers to retain.
 The application supplies a spare for each buffer it keeps so new packets can arrive.
-In either \sys mode, one handle covers the same record. \emph{Copy-in}
+In both \sys modes, one handle covers the entire application message. \emph{Copy-in}
 denotes interfaces that obtain flexible boundaries through an initial
 copy, as in zIO on Linux and nicmem's nmKVS path~\cite{zio,nicmem}.
 
