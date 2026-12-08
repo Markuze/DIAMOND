@@ -1,6 +1,6 @@
 % Requirements and tradeoffs, rather than an overall ranking of zero-copy mechanisms.
 % Keep deployment requirements distinct from access, retention and buffer-lifetime obligations.
-\section{Background and Related Work}
+\section{Background}
 \label{sec:borrowing}
 
 Copying payload across the kernel boundary consumes CPU cycles and memory bandwidth.
@@ -13,14 +13,13 @@ Table~\ref{tab:capabilities} compares such tradeoffs offered by different interf
 \label{sec:background:criteria}
 
 \noindent\textbf{Reuse payload in later I/O.} Retaining payload lets a later
-operation use the same bytes without first copying them into a new
+operation use the same buffer without first copying its content into a new
 buffer. In both \sys modes, the application can submit a retained byte
 range by handle. 
 With the pipe-based interfaces \splice and \code{tee}, each byte range
 must start at the front of the input pipe, so reuse is
 \emph{FIFO only}~\cite{spliceapi}.
 
-\medskip
 \noindent\textbf{Flexible object boundaries.} An application message can begin partway
 through one TCP segment and end in another. With flexible boundaries, the application can use one reference for the entire message, even when its bytes span multiple packets or memory pages. With \recvzc, devmem TCP,
 and PASTE, the application must keep a separate reference for each
@@ -32,48 +31,45 @@ In both \sys modes, one handle covers the entire application message. \emph{Copy
 denotes interfaces that obtain flexible boundaries through an initial
 copy, as in zIO on Linux and nicmem's nmKVS path~\cite{zio,nicmem}.
 
-\smallskip
 \noindent\textbf{Kernel-managed buffer lifetime.} A send or write may still
 need a buffer after the application has finished with it. In both \sys
 modes, the application can release its handle as soon as each outstanding
 operation holds its own reference. The kernel keeps the pages available
 until their last use and only then recycles them.
 
-\smallskip
 \noindent\textbf{Write access.} Updating a field in place can avoid copying
 an entire message into a writable buffer. \sys's named mode lets an
 unprivileged application read or send a byte range by handle. In mapped
 mode, a privileged application can also edit those bytes in place.
-The kernel dedicates the mapped area to I/O data and keeps its control
-state in private memory.
+Importantly, because the mapping is limited to an area dedicated by the kernel for I/O data, its control state remains isolated in private memory.
 
-\smallskip
-\noindent\textbf{Static page setup.} Static setup avoids the cost of pinning
-application pages or changing the application's payload mappings on
-each transfer. The application
-may still have to return buffers. Device-memory TCP binds its receive
-buffer once but requires the application to return each fragment after
-use~\cite{devmem}.
+
+\noindent\textbf{Static page setup.} Pinning or remapping pages for each
+transfer consumes CPU time. For example, when an application sends the
+same buffer twice with \code{MSG\_ZEROCOPY}, by design, the kernel pins its pages
+twice~\cite{msgzerocopy}. For I/O buffers, \sys avoids this cost in both modes. Named
+mode uses handles to unmapped kernel buffers, while mapped mode reuses
+a single mapping of a dedicated I/O area.
 
 \subsection{Deployment requirements}
 \label{sec:background:deployment}
 
-\noindent\textbf{No driver integration.} Using standard driver operations
-avoids having to adapt each driver to the interface. Named receive
-uses the kernel buffers a stock driver already supplies. Mapped receive
-works on the same hardware but requires the driver to draw buffers from
-a dedicated I/O area.
+\noindent\textbf{No driver integration.} \sys's named mode works with
+unmodified drivers because it uses the receive buffers they already
+supply. For mapped mode, we adapted the driver's receive path to draw
+buffers from the dedicated I/O area. Drawing receive buffers from a designated pool
+is already an established approach. Linux's \iouring zero-copy receive,
+for example, uses driver support to draw payload buffers from memory
+registered by the application~\cite{zcrx,zcrxreg}.
 
-\smallskip
-\noindent\textbf{Hardware agnostic.} A receive path that works on ordinary
-NICs can be deployed even where hardware header splitting and flow
-steering are unavailable. In both \sys modes, the stack identifies
-the receiving socket after the packet reaches kernel memory. IO-Lite
-needs the stream identity before placing the payload~\cite{iolite}.
-Linux's hardware-assisted receive relies on the NIC to steer flows to
-dedicated queues and separate headers from payload~\cite{zcrx,zcrxreg}.
-TCP receive mapping is \emph{Conditional} because it needs full,
-suitably aligned payload pages~\cite{tcpmmap}.
+\noindent\textbf{Hardware agnostic.} Neither \sys mode requires the NIC
+to split packet headers from payload or steer flows to dedicated receive
+queues. In both modes, the NIC places the packet in kernel-owned memory,
+and the network stack then identifies the receiving socket. Linux's
+\iouring zero-copy receive relies on the NIC for both header splitting
+and flow steering~\cite{zcrx,zcrxreg}. IO-Lite requires the driver to
+identify the stream before choosing a buffer for the incoming
+payload~\cite{iolite}. TCP receive mapping needs no specialized NIC,
+but its zero-copy support is \emph{Conditional} because only full,
+suitably aligned payload pages can be mapped~\cite{tcpmmap}.
 
-Section~\ref{sec:impl} explains which parts of the \sys design have
-been implemented and tested for TCP, UDP, and block I/O.
