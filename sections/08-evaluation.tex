@@ -2,12 +2,14 @@
 % 2026-12-06: the mechanisms at MTU 9000 (TCP, round trips, UDP), the applications at MTU 1500
 % (the store, the store with a flash tier on a RAM disk, the balancer). No tables.
 % The mechanisms are the tables pushed on 2026-12-07 (eval_results/micro_9k/ in the zc_proxy
-% repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc) and, for UDP, on 2026-12-07 and
-% 2026-12-08 (b8cfa28, 743e48a): one build, four NICs, socket buffers at their defaults, and in
-% every cell the median of three runs of 15 s (ten for UDP receive and forward). The applications
+% repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for UDP on 2026-12-07 and 2026-12-08
+% (b8cfa28, 743e48a), and for TCP send on 2026-12-08 (fc3a4e9): one build, four NICs, socket
+% buffers at their defaults, and in every cell the median of three runs of 15 s (ten for TCP send
+% and for UDP receive and forward). The applications
 % are the median of ten runs on the same build (eval_results/macro/, zc_proxy a4b0d2b to 620ebaa);
 % FastClick's rows are of the earlier build. Every number is a row of the repository's CLAIMS.md
-% (B12, B20, B30, B50, B57 to B62, B66 to B80); the row is named in a comment at its paragraph.
+% (B12, B20, B30, B50, B56, B58, B59, B61, B62, B66 to B80, B84, B85); the row is named in a comment
+% at its paragraph.
 % A red marker is a cell that has no number yet.
 %
 % A figure is taken from eval/<name>.pdf when that file exists, and is a labelled box otherwise.
@@ -107,7 +109,7 @@ sends mapped memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
 
-% CLAIMS.md B57 (send), B58 (receive), B59 (forward), B60 (the two modes).
+% CLAIMS.md B84 (send), B58 (receive), B59 (forward), B85 (the two modes), B56 (the path).
 \paragraph{TCP by message size.} Figure~\ref{fig:tcp} sweeps the message
 size from 64\,B to 64\KiB in each direction. The workers send to,
 receive from and forward between several peers. One worker's panels
@@ -116,11 +118,11 @@ every mechanism from 4\KiB, so their panels show what a delivered GB
 then costs.
 
 \emph{One worker: more bytes.} A worker that does not copy has CPU left
-to move more. Sending objects, one worker carries 41 to 42\,Gbit/s at
-16\KiB, where the copying senders carry 24 and \sendzc from a
-registered buffer 35. At 64\KiB every zero-copy sender carries 51 to
-58\,Gbit/s, which is what the path carries, and an object sender does
-it with under half of its core. Receiving, the copying receives take 23
+to move more. Sending objects, one worker carries 41\,Gbit/s at
+16\KiB, where the copying senders carry 25 to 26 and \sendzc from a
+registered buffer 35. At 64\KiB every zero-copy sender carries 53 to
+55\,Gbit/s, where the path carries 54 to 57, and an object sender does
+it with half of its core. Receiving, the copying receives take 23
 to 36\,Gbit/s at every message size and \recvzc 28 to 29. A worker that
 receives objects takes 43 to 44 at 4\KiB and 49 to 58 at 16 and
 64\KiB. One that leases the stream as slots of the mapped area and
@@ -132,8 +134,8 @@ stream with no message boundaries, carries 36.
 \emph{Small messages: the work per message.} Up to 1\KiB the stack's
 work per message is the cost, and a few hundred bytes cost less to copy
 than to reference. An object send therefore copies a payload of up to
-256\,B into the packet. Up to 1\KiB named and mapped cost 0.97 to 1.05
-of the cheapest existing sender on one worker and 0.53 to 0.96 on
+256\,B into the packet. Up to 1\KiB named and mapped cost 0.98 to 1.01
+of the cheapest existing sender on one worker and 0.63 to 0.95 on
 eight. On receive the application chooses how it takes the stream. The
 copying receivers take it as it comes, up to 64\KiB at a call, and find
 the messages in it themselves. A mapped receiver that leases slots takes
@@ -151,31 +153,31 @@ relay that finds each message on one worker, and 0.56 to 1.04 on eight.
 
 \emph{Large messages: least CPU.} As the message grows, the copy becomes
 most of the copying path's cost and the lines separate. On one worker at
-16 and 64\KiB, named and mapped cost 0.50 to 0.69 of the copying send,
+16 and 64\KiB, named and mapped cost 0.62 to 0.73 of the copying send,
 0.79 to 0.87 of the copying receive and 0.69 to 0.71 of the copying
 relay. They cost less than each existing
-zero-copy path but one: 0.65 to 0.88 of \sendzc from a registered
-buffer, 0.55 to 0.64 of \msgzc, 0.86 to 0.95 of the \sendzc relay, 0.41
+zero-copy path but one: 0.84 to 0.92 of \sendzc from a registered
+buffer, 0.63 to 0.69 of \msgzc, 0.86 to 0.95 of the \sendzc relay, 0.41
 to 0.46 of TCP's mapped receive, and 0.75 to 0.82 of \recvzc, which copies
 on this device. \splice is level, at 0.93 to 1.03; it moves the same
 pages through a pipe, one stream at a time. With eight workers every
-sender carries 50 to 58\,Gbit/s from 4\KiB, every receiver 72 to 76 and
+sender carries 53 to 58\,Gbit/s from 4\KiB, every receiver 72 to 76 and
 every relay 39 to 49, and the cost is what differs. From 4\KiB named
-and mapped cost 0.32 to 0.46 of the copying send, 0.86 to 1.03 of the
+and mapped cost 0.28 to 0.43 of the copying send, 0.86 to 1.03 of the
 copying receive and 0.42 to 0.57 of the copying relay. At 16 and
-64\KiB they cost 0.54 to 0.67 of \sendzc from a registered buffer, which
+64\KiB they cost 0.50 to 0.58 of \sendzc from a registered buffer, which
 is the cheapest existing sender there, 0.60 to 0.73 of the \sendzc
 relay and 0.82 to 1.02 of \splice. At those sizes a host that sends
-objects fills its path with 0.7 to 0.8 of a core, where one that copies
-uses 1.6 to 2.1 cores and one that sends with \sendzc 1.1 to 1.5. An
+objects fills its path with 0.7 to 0.9 of a core, where one that copies
+uses 1.8 to 2.3 cores and one that sends with \sendzc 1.3 to 1.7. An
 object send needs neither a pinned buffer nor a notification, because an
 object is already kernel memory.
 
 \emph{Two modes: one curve.} The named and the mapped lines follow each
-other. Across the figure's 36 cells the mapped cost is 0.86 to 1.19 of
-the named cost, and in 29 of them the two are within 10\% of each
-other. In the other seven neither mode is ahead: mapped costs less in
-four and named in three.
+other. Across the figure's 36 cells the mapped cost is 0.86 to 1.29 of
+the named cost, and in 30 of them the two are within 10\% of each
+other. In the other six neither mode is ahead: each costs less in
+three.
 Both send the same kernel pages. They differ in how the application reaches the bytes, and
 that costs nothing while the application does not read them.
 
