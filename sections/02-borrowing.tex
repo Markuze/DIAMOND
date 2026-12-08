@@ -22,12 +22,13 @@ that \splice and \code{tee} can reuse bytes at the front of the pipe~\cite{splic
 through one TCP segment and end in another. With flexible object
 boundaries, the application can retain the whole record with a single
 reference, even if its bytes occupy several memory pages.
-With interfaces marked \emph{Per fragment},
-the application must keep a separate reference to each piece it
-retains, as in \recvzc and devmem TCP~\cite{zcrx,devmem}. In PASTE's
-netmap-based interface, retaining three TCP segments means tracking
-three buffers and supplying spares for new arrivals~\cite{paste}. In
-either \sys mode, one handle can name a range spanning all three.
+Table~\ref{tab:capabilities} marks \recvzc, devmem TCP, and PASTE as
+\emph{Per fragment} because the application must track each received
+piece of the record separately~\cite{zcrx,devmem,paste}. For example,
+if the record spans three TCP segments, PASTE's netmap-based interface
+gives the application three buffers to retain. The application supplies
+a spare for each buffer it keeps so the device can receive new packets.
+In either \sys mode, one handle covers the same record.
 The \emph{Copy-in} entries obtain flexible boundaries through an
 initial copy, as in zIO on Linux and nicmem's nmKVS path~\cite{zio,nicmem}.
 
