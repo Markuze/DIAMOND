@@ -2,15 +2,17 @@
 % 2026-12-06: the mechanisms at MTU 9000 (TCP, round trips, UDP), the applications at MTU 1500
 % (the store, the store with a flash tier on a RAM disk, the balancer). No tables.
 % The mechanisms are the tables pushed on 2026-12-07 (eval_results/micro_9k/ in the zc_proxy
-% repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for TCP send on 2026-12-08 (fc3a4e9),
-% for UDP on 2026-12-08 and 2026-12-09 (251eaec, 0da179e, ff8b8ac) and for TCP receive on
-% 2026-12-09 (ac506c8): one build, four NICs, socket buffers at their defaults, and in every cell
-% the median of ten runs of 15 s for TCP send, TCP receive and UDP, and of three for TCP forward,
-% the round trips, a relay that reads, loss and a stall. The applications
-% are the median of ten runs on the same build (eval_results/macro/, zc_proxy a4b0d2b to 620ebaa);
-% FastClick's rows are of the earlier build. Every number is a row of the repository's CLAIMS.md
-% (B12, B20, B30, B50, B56, B59, B61, B62, B66, B67, B71 to B80, B84, B86 to B90); the row is named in a comment
-% at its paragraph.
+% repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for UDP on 2026-12-08 and 2026-12-09
+% (251eaec, 0da179e, ff8b8ac) and for TCP on 2026-12-09 (receive ac506c8, forward 9ded01c, send
+% ead2762): one build, four NICs, socket buffers at their defaults, and in every cell the median
+% of ten runs of 15 s for TCP and UDP, and of three for the round trips, a relay that reads, loss
+% and a stall. The applications are the median of ten runs on the same build (eval_results/macro/,
+% zc_proxy a4b0d2b to 620ebaa). Since 2026-12-09 the stock rows of Dragonfly and of HAProxy are
+% the commits that the patches apply to, run in one session with the lending rows (82a9b1a,
+% 6d0f200), FastClick's rows are of the same build (9b313bc), and the store's path and the flash
+% tier's memory are measured on it (189091a, a2c0b1b). Every number is a row of the repository's
+% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B86 to B89, B92 to B101); the row
+% is named in a comment at its paragraph.
 % A red marker is a cell that has no number yet.
 %
 % A figure is taken from eval/<name>.pdf when that file exists, and is a labelled box otherwise.
@@ -59,7 +61,7 @@ kernel, ours and the existing ones, runs on one build. The mechanisms
 are measured at an MTU of 9000 bytes, where every path carries more
 than it does at 1500: to several peers over four NICs, with socket
 buffers left at their defaults, in full-speed runs of 15 seconds: ten
-for a point of TCP send, TCP receive and UDP, and three elsewhere.
+for a point of TCP and of UDP, and three elsewhere.
 The applications run at the default MTU of 1500 bytes, which their
 clients use, in ten full-speed runs. A point is the median of its runs,
 and a bar is their standard deviation.
@@ -75,7 +77,9 @@ register, so it runs without a device and copies every byte.
 \paragraph{Applications.} We modified two data movers to lend, each in
 named and in mapped mode: Dragonfly~\cite{dragonfly}, a key-value store
 with a flash tier, and HAProxy~\cite{haproxy}, a load balancer. Each is
-compared with its stock build: the same program without our changes.
+compared with the same program without our changes: the upstream commit
+that the patch applies to (Dragonfly \code{c59a534}, HAProxy 3.6-dev
+\code{254452e}), built with the same flags and run in the same session.
 The only other programs bypass the kernel with DPDK~\cite{dpdk}, a set
 of user-space libraries and drivers that let an application poll the
 NIC itself: MICA~\cite{mica}, a key-value store, and
@@ -110,7 +114,7 @@ sends mapped memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
 
-% CLAIMS.md B84 (send), B89 (receive), B59 (forward), B90 (the two modes), B56 (the path).
+% CLAIMS.md B92 (send), B89 (receive), B93 (forward), B94 (the two modes), B56 (the path).
 \paragraph{TCP by message size.} Figure~\ref{fig:tcp} sweeps the message
 size from 64\,B to 64\KiB in each direction. The workers send to,
 receive from and forward between several peers. One worker's panels
@@ -120,23 +124,23 @@ then costs.
 
 \emph{One worker: more bytes.} A worker that does not copy has CPU left
 to move more. Sending objects, one worker carries 41\,Gbit/s at
-16\KiB, where the copying senders carry 25 to 26 and \sendzc from a
-registered buffer 35. At 64\KiB every zero-copy sender carries 53 to
-55\,Gbit/s, where the path carries 54 to 57, and an object sender does
-it with half of its core. Receiving, the copying receives take 24
+16\KiB, where the copying senders carry 25 and \sendzc from a
+registered buffer 34 to 37. At 64\KiB every zero-copy sender carries 52
+to 55\,Gbit/s, where the path carries 54 to 57, and an object sender
+does it with half of its core. Receiving, the copying receives take 24
 to 35\,Gbit/s at every message size and \recvzc 28. A worker that
 receives objects takes 42 to 52 at 4\KiB and 56 to 60 at 16 and
 64\KiB. One that leases the stream as slots of the mapped area and
 returns them in batches, with no object, takes 69 to 72 at every size. Forwarding at 16 and 64\KiB, a
-worker carries 29 to 35\,Gbit/s, against 13 to 14 for the copying
-relay and 17 to 20 for the \sendzc relay; \splice, which moves the
-stream with no message boundaries, carries 36.
+worker carries 30 to 35\,Gbit/s, against 14 for the copying
+relay and 18 to 20 for the \sendzc relay; \splice, which moves the
+stream with no message boundaries, carries 35 to 36.
 
 \emph{Small messages: the work per message.} Up to 1\KiB the stack's
 work per message is the cost, and a few hundred bytes cost less to copy
 than to reference. An object send therefore copies a payload of up to
-256\,B into the packet. Up to 1\KiB named and mapped cost 0.98 to 1.01
-of the cheapest existing sender on one worker and 0.63 to 0.95 on
+256\,B into the packet. Up to 1\KiB named and mapped cost 0.98 to 1.02
+of the cheapest existing sender on one worker and 0.60 to 0.89 on
 eight. On receive the application chooses how it takes the stream. The
 copying receivers take it as it comes, up to 64\KiB at a call, and find
 the messages in it themselves. A mapped receiver that leases slots takes
@@ -149,36 +153,38 @@ times at 1\KiB. At 4\KiB an object costs no more than the copy, 0.80 to
 pay for an object that it does not use. The ones below copy a payload
 this small, as they did before. A relay does work for each message
 however it receives: it finds the message and sends it. Up to 4\KiB a
-named or a mapped relay costs 0.65 to 0.97 of the cheapest existing
-relay that finds each message on one worker, and 0.56 to 1.04 on eight.
+named or a mapped relay costs 0.67 to 0.97 of the cheapest existing
+relay that finds each message on one worker, and 0.56 to 0.99 on eight.
 
 \emph{Large messages: least CPU.} As the message grows, the copy becomes
 most of the copying path's cost and the lines separate. On one worker at
-16 and 64\KiB, named and mapped cost 0.62 to 0.73 of the copying send,
-0.77 to 0.87 of the copying receive and 0.69 to 0.71 of the copying
+16 and 64\KiB, named and mapped cost 0.53 to 0.72 of the copying send,
+0.77 to 0.87 of the copying receive and 0.71 to 0.72 of the copying
 relay. They cost less than each existing
-zero-copy path but one: 0.84 to 0.92 of \sendzc from a registered
-buffer, 0.63 to 0.69 of \msgzc, 0.86 to 0.95 of the \sendzc relay, 0.38
+zero-copy path but one: 0.76 to 0.96 of \sendzc from a registered
+buffer, on small pages or on huge ones, whichever costs less, 0.60 to
+0.63 of \msgzc, 0.87 to 0.94 of the \sendzc relay, 0.38
 to 0.47 of TCP's mapped receive, and 0.72 to 0.82 of \recvzc, which copies
-on this device. \splice is level, at 0.93 to 1.03; it moves the same
+on this device. \splice is level, at 0.92 to 1.01; it moves the same
 pages through a pipe, one stream at a time. With eight workers every
-sender carries 53 to 58\,Gbit/s from 4\KiB, every receiver 72 to 76 and
-every relay 39 to 49, and the cost is what differs. From 4\KiB named
-and mapped cost 0.28 to 0.43 of the copying send, 0.89 to 0.99 of the
-copying receive and 0.42 to 0.57 of the copying relay. At 16 and
-64\KiB they cost 0.50 to 0.58 of \sendzc from a registered buffer, which
-is the cheapest existing sender there, 0.60 to 0.73 of the \sendzc
-relay and 0.82 to 1.02 of \splice. At those sizes a host that sends
-objects fills its path with 0.7 to 0.9 of a core, where one that copies
-uses 1.8 to 2.3 cores and one that sends with \sendzc 1.3 to 1.7. An
+sender carries 50 to 58\,Gbit/s from 4\KiB, every receiver 72 to 76 and
+every relay 41 to 46, and the cost is what differs. From 4\KiB named
+and mapped cost 0.28 to 0.41 of the copying send, 0.89 to 0.99 of the
+copying receive and 0.43 to 0.55 of the copying relay. At 16 and
+64\KiB they cost 0.59 to 0.66 of \sendzc from a registered buffer on
+huge pages, which is the cheapest existing sender there, 0.61 to 0.72
+of the \sendzc relay and 0.81 to 1.02 of \splice. At those sizes a
+host that sends objects fills its path with 0.7 to 0.8 of a core, where
+one that copies uses 1.8 to 2.0 cores and one that sends with \sendzc
+from a registered buffer 1.0 to 1.4. An
 object send needs neither a pinned buffer nor a notification, because an
 object is already kernel memory.
 
 \emph{Two modes: one curve.} The named and the mapped lines follow each
-other. Across the figure's 36 cells the mapped cost is 0.83 to 1.29 of
-the named cost, and in 29 of them the two are within 10\% of each
-other. In the other seven neither mode is ahead: mapped costs less in
-four and named in three.
+other. Across the figure's 36 cells the mapped cost is 0.83 to 1.16 of
+the named cost, and in 30 of them the two are within 10\% of each
+other. In the other six neither mode is ahead: mapped costs less in
+three and named in three.
 Both send the same kernel pages. They differ in how the application reaches the bytes, and
 that costs nothing while the application does not read them.
 
@@ -306,31 +312,29 @@ the setting that favours a store that copies: in a control run at
 64\KiB, disabling it lowers the cost of stock Dragonfly by 10\% and
 leaves the builds that lend within 4\%. Clients hold one request in
 flight on each connection and draw keys uniformly at random; the values
-total at most 512\,MiB. \todomi{versions: E78 names stock Dragonfly 2.1
-and the patch on a commit of 2 December; which build ran the stock rows
-is asked (E93)}
+total at most 512\,MiB.
 
 \begin{figure}[tbp]
 \centering
 \evalasset{figure-4-store}{\columnwidth}{6.2cm}
 \caption{The store by value size, on four cores, every request a
-\code{GET}. Top: goodput. Middle:
+\code{GET}. Top: goodput; the dashed line is the path's ceiling. Middle:
 store-host CPU per delivered GB. Bottom: the CPU of named and of mapped
 as a ratio to stock Dragonfly at that size. The star is
 MICA~\cite{mica}, which bypasses the kernel.}
 \label{fig:store}
 \end{figure}
 
-% CLAIMS.md B71 (Dragonfly), B50 (autocorking, above).
+% CLAIMS.md B95 (Dragonfly), B101 (the path), B50 (autocorking, above).
 \paragraph{By value size.} Figure~\ref{fig:store} repeats what the
 mechanisms show. Up to 16\KiB a request is parsing, hashing and a
 system call, and a store with lent values copies the value as before:
-Dragonfly costs 0.90 to 0.99 of its stock self. From 64\KiB every build
-carries 45 to 47\,Gbit/s, and they differ in what a delivered GB
-costs. With lent values Dragonfly costs 0.88 to 0.91 of its stock self
-at 64\KiB and 0.68 to 0.72 at 256\KiB and 1\MiB. Named and mapped are
-again one curve, within 5\%: a store does not read the values it
-serves.
+Dragonfly costs 0.91 to 0.99 of its stock self. From 64\KiB every build
+carries 46 to 47\,Gbit/s, which is what the path carries, and they
+differ in what a delivered GB costs. With lent values Dragonfly costs
+0.87 of its stock self at 64\KiB and 0.67 to 0.70 at 256\KiB and
+1\MiB. Named and mapped are again one curve, within 6\%: a store does
+not read the values it serves.
 
 \begin{figure}[tbp]
 \centering
@@ -341,13 +345,13 @@ in Figure~\ref{fig:store}.}
 \label{fig:store-sets}
 \end{figure}
 
-% CLAIMS.md B74.
+% CLAIMS.md B96.
 \paragraph{By share of sets.} A \code{GET} saves the copy on send. A
 \code{SET} saves the copy on receive, because the value stays on the
 pages it arrived on. Figure~\ref{fig:store-sets} replaces gets with sets
 in steps of 20\%. Stock Dragonfly copies every value it receives, and
 its goodput falls from 46 to 16\,Gbit/s as sets replace gets. With lent
-values it carries 1.9 to 2.6 times as much from 40\% sets up, at 0.47 to
+values it carries 1.9 to 2.5 times as much from 40\% sets up, at 0.48 to
 0.60 of the CPU per GB.
 
 \begin{figure}[tbp]
@@ -360,7 +364,7 @@ value size. (b) By share of sets, with 64\KiB values.}
 \label{fig:cache}
 \end{figure}
 
-% CLAIMS.md B75 (the RAM disk); B76, B77 (the block device); B20 (memory).
+% CLAIMS.md B75 (the RAM disk); B76, B77 (the block device); B100 (memory).
 \paragraph{With a flash tier.} With a flash tier behind the cache, a
 miss is a block read. The block that the device fills is an object, and
 the reply sends it without a copy. A set bound for flash is written from
@@ -377,8 +381,11 @@ every share, at 0.61 to 0.65 of the cost. On a block device the device
 sets the rate from 64\KiB, so the two are compared at one rate: the
 patched tier
 costs 0.70 of the stock tier at 64\KiB and 0.49 at 1\MiB, and 0.67 to
-0.71 with sets. Under one memory limit it peaks at 0.6\,GB, against 0.24
-to 0.36\,GB for the stock tier.
+0.71 with sets. Under one memory limit the patched tier peaks at 1.2 to 1.4\,GB,
+against 0.2 to 0.6\,GB for the stock tier. With 32\,MB reserved for
+lent buffers in place of 256\,MB it peaks at 0.6 to 0.7\,GB and keeps
+its ratio to the stock tier at 16 and 64\KiB; 64 requests of 1\MiB in
+flight need the larger reservation.
 
 \subsection{A load balancer}
 \label{sec:eval:lb}
@@ -387,9 +394,7 @@ A proxy is the other common data mover. It reads a request's header and
 relays the body. We lend to HAProxy, in named and in mapped mode, and
 compare it with HAProxy copying, HAProxy with \splice, and FastClick, a
 balancer that bypasses the kernel with DPDK. Clients hold
-512 connections, and 32 back ends serve them. \todomi{versions: E78
-names stock HAProxy 3.2.25 and the patch on 3.6-dev; which build ran the
-copying and \splice rows is asked (E93)}
+512 connections, and 32 back ends serve them.
 
 \begin{figure}[tbp]
 \centering
@@ -401,27 +406,28 @@ HAProxy copying and HAProxy with \splice at that size.}
 \label{fig:lb}
 \end{figure}
 
-% CLAIMS.md B78 (by reply size), B80 (unloaded).
+% CLAIMS.md B97 (by reply size), B99 (unloaded).
 \paragraph{By reply size.} Figure~\ref{fig:lb} sweeps the reply from
 64\,B to 1\MiB. Up to 16\KiB the balancer's own work per request sets
 the cost, the patch copies the reply, and the HAProxy variants are
-level, within 8\%. From 64\KiB every variant carries 38 to 41\,Gbit/s,
+level, within 7\%. From 64\KiB every variant carries 38 to 41\,Gbit/s,
 under a ceiling of 42, and they differ in what a delivered GB costs.
 With lent buffers HAProxy costs 0.77 to 0.81 of its copying self at
-64\KiB, 0.66 to 0.72 at 256\KiB and 0.58 to 0.64 at 1\MiB. Against
-\splice, the best that HAProxy has today, named costs 0.92 to 0.93 at
-64 and 256\KiB and 0.79 at 1\MiB, and mapped 0.87 to 1.01. The lending
+64\KiB, 0.67 to 0.72 at 256\KiB and 0.60 to 0.63 at 1\MiB. Against
+\splice, the best that HAProxy has today, named costs 0.93 to 0.94 at
+64 and 256\KiB and 0.85 at 1\MiB, and mapped 0.90 to 1.01. The lending
 variants hold a reply over 64\KiB until 256\KiB have arrived or
-12\,ms have passed, and the stock ones forward as data arrives; without
-that wait named costs 0.69 of copying and 0.95 of \splice at 1\MiB, and
-at 256\KiB the wait changes nothing. FastClick
-bypasses the kernel and costs a quarter of any kernel balancer for small
-replies. From 64\KiB it carries 32 to 33\,Gbit/s where HAProxy with lent
-buffers carries 38 to 41, and at 1\MiB named costs 0.84 and mapped 0.92
-of its CPU per delivered GB. Unloaded, one request of 1\KiB at a time
-takes a median of 234\,$\mu$s through HAProxy with named buffers and 232
-with mapped ones, against 235 copying and 236 with \splice.
-\todomi{FastClick's rows are of the earlier build (E94)}
+12\,ms have passed, and the stock ones forward as data arrives. Without
+that wait, at 1\MiB named costs 0.70 of copying and mapped 0.77, which
+is 1.00 and 1.09 of \splice; at 256\KiB the wait changes nothing.
+FastClick
+bypasses the kernel and costs about a quarter of any kernel balancer for
+small replies. From 64\KiB it carries 32 to 33\,Gbit/s where HAProxy
+with lent buffers carries 39 to 41, and at 1\MiB named costs 0.84 and
+mapped 0.89 of its CPU per delivered GB. Unloaded, one request of 1\KiB
+at a time takes a median of 230\,$\mu$s through HAProxy with named
+buffers and 239 with mapped ones, against 240 copying and 230 with
+\splice.
 
 \begin{figure}[tbp]
 \centering
@@ -432,17 +438,17 @@ per delivered GB. Lines as in Figure~\ref{fig:lb}.}
 \label{fig:lb-workers}
 \end{figure}
 
-% CLAIMS.md B79.
+% CLAIMS.md B98.
 \paragraph{By workers.} Figure~\ref{fig:lb-workers} grows the balancer
 from 2 to 14 workers. On two workers HAProxy with lent buffers carries
-22 to 23\,Gbit/s against 13 for its copying self, at 0.67 to 0.71 of
+22 to 23\,Gbit/s against 12 for its copying self, at 0.65 to 0.68 of
 the copying cost per delivered GB. HAProxy with \splice carries
-23 there, and lending costs 1.03 to 1.08 of it. From four workers
-lending costs less than \splice, 0.90 named and 0.95 to 0.97
-mapped, and on four workers the mapped mode carries 32\,Gbit/s against
-30 for \splice and 24 for copying. From ten workers every variant
+22 to 25 there, and lending costs 1.04 to 1.09 of it. From four workers
+lending costs less than \splice, 0.93 to 0.96 named and 0.97 to 0.99
+mapped, and on four workers the mapped mode carries 33\,Gbit/s against
+29 for \splice and 24 for copying. From ten workers every variant
 carries 37 to 40\,Gbit/s under the path's ceiling of 42, and lending
-keeps its lower cost: 0.77 to 0.81 of copying on 14 workers. The cores
+keeps its lower cost: 0.77 to 0.80 of copying on 14 workers. The cores
 it does not use are free for other work.
 
 \subsection{Summary}
