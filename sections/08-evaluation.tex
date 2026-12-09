@@ -2,13 +2,14 @@
 % 2026-12-06: the mechanisms at MTU 9000 (TCP, round trips, UDP), the applications at MTU 1500
 % (the store, the store with a flash tier on a RAM disk, the balancer). No tables.
 % The mechanisms are the tables pushed on 2026-12-07 (eval_results/micro_9k/ in the zc_proxy
-% repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for UDP on 2026-12-07 and 2026-12-08
-% (b8cfa28, 743e48a), and for TCP send on 2026-12-08 (fc3a4e9): one build, four NICs, socket
-% buffers at their defaults, and in every cell the median of three runs of 15 s (ten for TCP send
-% and for UDP receive and forward). The applications
+% repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for TCP send on 2026-12-08 (fc3a4e9),
+% for UDP on 2026-12-08 and 2026-12-09 (251eaec, 0da179e, ff8b8ac) and for TCP receive on
+% 2026-12-09 (ac506c8): one build, four NICs, socket buffers at their defaults, and in every cell
+% the median of ten runs of 15 s for TCP send, TCP receive and UDP, and of three for TCP forward,
+% the round trips, a relay that reads, loss and a stall. The applications
 % are the median of ten runs on the same build (eval_results/macro/, zc_proxy a4b0d2b to 620ebaa);
 % FastClick's rows are of the earlier build. Every number is a row of the repository's CLAIMS.md
-% (B12, B20, B30, B50, B56, B58, B59, B61, B62, B66 to B80, B84, B85); the row is named in a comment
+% (B12, B20, B30, B50, B56, B59, B61, B62, B66, B67, B71 to B80, B84, B86 to B90); the row is named in a comment
 % at its paragraph.
 % A red marker is a cell that has no number yet.
 %
@@ -57,8 +58,8 @@ built from net-next, and within an experiment every path through the
 kernel, ours and the existing ones, runs on one build. The mechanisms
 are measured at an MTU of 9000 bytes, where every path carries more
 than it does at 1500: to several peers over four NICs, with socket
-buffers left at their defaults, in full-speed runs of 15 seconds, three
-for a point and ten for UDP receive and forwarding.
+buffers left at their defaults, in full-speed runs of 15 seconds: ten
+for a point of TCP send, TCP receive and UDP, and three elsewhere.
 The applications run at the default MTU of 1500 bytes, which their
 clients use, in ten full-speed runs. A point is the median of its runs,
 and a bar is their standard deviation.
@@ -109,7 +110,7 @@ sends mapped memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
 
-% CLAIMS.md B84 (send), B58 (receive), B59 (forward), B85 (the two modes), B56 (the path).
+% CLAIMS.md B84 (send), B89 (receive), B59 (forward), B90 (the two modes), B56 (the path).
 \paragraph{TCP by message size.} Figure~\ref{fig:tcp} sweeps the message
 size from 64\,B to 64\KiB in each direction. The workers send to,
 receive from and forward between several peers. One worker's panels
@@ -122,11 +123,11 @@ to move more. Sending objects, one worker carries 41\,Gbit/s at
 16\KiB, where the copying senders carry 25 to 26 and \sendzc from a
 registered buffer 35. At 64\KiB every zero-copy sender carries 53 to
 55\,Gbit/s, where the path carries 54 to 57, and an object sender does
-it with half of its core. Receiving, the copying receives take 23
-to 36\,Gbit/s at every message size and \recvzc 28 to 29. A worker that
-receives objects takes 43 to 44 at 4\KiB and 49 to 58 at 16 and
+it with half of its core. Receiving, the copying receives take 24
+to 35\,Gbit/s at every message size and \recvzc 28. A worker that
+receives objects takes 42 to 52 at 4\KiB and 56 to 60 at 16 and
 64\KiB. One that leases the stream as slots of the mapped area and
-returns them in batches, with no object, takes 67 to 76 at every size. Forwarding at 16 and 64\KiB, a
+returns them in batches, with no object, takes 69 to 72 at every size. Forwarding at 16 and 64\KiB, a
 worker carries 29 to 35\,Gbit/s, against 13 to 14 for the copying
 relay and 17 to 20 for the \sendzc relay; \splice, which moves the
 stream with no message boundaries, carries 36.
@@ -139,12 +140,12 @@ of the cheapest existing sender on one worker and 0.63 to 0.95 on
 eight. On receive the application chooses how it takes the stream. The
 copying receivers take it as it comes, up to 64\KiB at a call, and find
 the messages in it themselves. A mapped receiver that leases slots takes
-it the same way, without the copy: it costs 0.65 to 0.68 of the copying
-receive at every message size on one worker and 0.76 to 0.89 on eight. A receiver that asks for
-an object for each message pays for each one: 3.8 to 4.8 times the
-copying receive at 64\,B, 1.9 to 2.3 times at 256\,B and 1.3 to 1.5
-times at 1\KiB. At 4\KiB an object costs what the copy costs, 0.86 to
-1.03 of it, and from 16\KiB less, 0.79 to 0.96. An application need not
+it the same way, without the copy: it costs 0.66 to 0.70 of the copying
+receive at every message size on one worker and 0.80 to 0.87 on eight. A receiver that asks for
+an object for each message pays for each one: 4.0 to 4.6 times the
+copying receive at 64\,B, 1.7 to 2.4 times at 256\,B and 1.2 to 1.4
+times at 1\KiB. At 4\KiB an object costs no more than the copy, 0.80 to
+0.99 of it, and from 16\KiB less, 0.77 to 0.96. An application need not
 pay for an object that it does not use. The ones below copy a payload
 this small, as they did before. A relay does work for each message
 however it receives: it finds the message and sends it. Up to 4\KiB a
@@ -154,16 +155,16 @@ relay that finds each message on one worker, and 0.56 to 1.04 on eight.
 \emph{Large messages: least CPU.} As the message grows, the copy becomes
 most of the copying path's cost and the lines separate. On one worker at
 16 and 64\KiB, named and mapped cost 0.62 to 0.73 of the copying send,
-0.79 to 0.87 of the copying receive and 0.69 to 0.71 of the copying
+0.77 to 0.87 of the copying receive and 0.69 to 0.71 of the copying
 relay. They cost less than each existing
 zero-copy path but one: 0.84 to 0.92 of \sendzc from a registered
-buffer, 0.63 to 0.69 of \msgzc, 0.86 to 0.95 of the \sendzc relay, 0.41
-to 0.46 of TCP's mapped receive, and 0.75 to 0.82 of \recvzc, which copies
+buffer, 0.63 to 0.69 of \msgzc, 0.86 to 0.95 of the \sendzc relay, 0.38
+to 0.47 of TCP's mapped receive, and 0.72 to 0.82 of \recvzc, which copies
 on this device. \splice is level, at 0.93 to 1.03; it moves the same
 pages through a pipe, one stream at a time. With eight workers every
 sender carries 53 to 58\,Gbit/s from 4\KiB, every receiver 72 to 76 and
 every relay 39 to 49, and the cost is what differs. From 4\KiB named
-and mapped cost 0.28 to 0.43 of the copying send, 0.86 to 1.03 of the
+and mapped cost 0.28 to 0.43 of the copying send, 0.89 to 0.99 of the
 copying receive and 0.42 to 0.57 of the copying relay. At 16 and
 64\KiB they cost 0.50 to 0.58 of \sendzc from a registered buffer, which
 is the cheapest existing sender there, 0.60 to 0.73 of the \sendzc
@@ -174,10 +175,10 @@ object send needs neither a pinned buffer nor a notification, because an
 object is already kernel memory.
 
 \emph{Two modes: one curve.} The named and the mapped lines follow each
-other. Across the figure's 36 cells the mapped cost is 0.86 to 1.29 of
-the named cost, and in 30 of them the two are within 10\% of each
-other. In the other six neither mode is ahead: each costs less in
-three.
+other. Across the figure's 36 cells the mapped cost is 0.83 to 1.29 of
+the named cost, and in 29 of them the two are within 10\% of each
+other. In the other seven neither mode is ahead: mapped costs less in
+four and named in three.
 Both send the same kernel pages. They differ in how the application reaches the bytes, and
 that costs nothing while the application does not read them.
 
@@ -228,36 +229,42 @@ as in Figure~\ref{fig:tcp}.}
 \label{fig:udp}
 \end{figure*}
 
-% CLAIMS.md B68 (send), B69 (receive), B70 (forward).
+% CLAIMS.md B86 (send), B87 (receive), B88 (forward).
 \paragraph{UDP.} Objects are not tied to TCP. With no stream to
 reassemble, a datagram is an object as it arrives. Figure~\ref{fig:udp}
 runs each path at full speed, with no rule on loss, and counts a sender
-and a relay by what their NICs put on the wire. The named relay forwards
-by handle. The mapped relay sends directly from receive slots with
-\code{SENDMSG\_ZC} and returns them in batches after the socket releases
-them. Named objects originate on receive, so the send-only test has no
-named row. A zero-copy sender keeps no more in flight than the socket
-buffer holds, so no send is refused. Sending from the mapped pool with
-\sendzc costs what sending from a registered buffer costs, within 7\%
-at every size. Up to 4\KiB both cost 1.2 to 2.3 times \code{sendmmsg},
-which copies 32 datagrams in a call, and at 8160\,B they are level with
-it, at 1.03 to 1.08. With segmentation offload a send carries eight
-datagrams: eight workers hand their NICs 102 to 104\,Gbit/s without a
-copy against 87 for \code{sendmmsg}, at 0.48 to 0.49 of its CPU per GB,
-and one worker sends at 0.66 to 0.70 of it. A receiver follows the datagram's size.
-Up to 4\KiB a copy costs less than an object, and named and mapped cost
-1.03 to 1.41 of a multishot copying receive. At 8160\,B they cost 0.89
-to 0.98 of it on eight workers and 1.05 to 1.15 on one. With receive
-offload the mapped receiver costs 0.79 to 0.81 of it and the named one
-0.97 to 1.03. A relay gains with the datagram's size too. On one worker
-at 4\KiB and 8160\,B the named and the mapped relay carry 1.1 to 1.3
-times what the copying relay carries, at 0.67 to 0.91 of the cheapest
-existing relay's CPU per GB. On eight workers from 4\KiB the named
-relay costs 0.82 to 1.00 of it and the mapped relay 0.90 to 1.11. Up to
-1\KiB a relay's cost is its work per datagram: the named relay costs
-0.89 to 1.17 of the cheapest existing relay on one worker and 1.07 to
-1.36 on eight, and the mapped relay, which sends with \sendzc, 1.12 to
-1.17 and 1.53 to 1.78.
+and a relay by what their NICs put on the wire. Named and mapped are the
+operations of Figure~\ref{fig:tcp}: a sender sends a datagram as an
+object, a receiver takes and frees datagram objects in batches of up to
+64, and a relay sends on the objects that it received. A sender or a
+relay keeps no more in flight than the socket buffer holds, and neither
+waits for a notification. An object send is the cheapest zero-copy send
+of a datagram. It costs 0.58 to 0.74 of \sendzc from a registered buffer at
+64 and 256\,B, where it copies the payload, and 0.92 to 0.97 of it from
+1\KiB to 8160\,B. Sending the same mapped memory with \sendzc, which
+notifies the sender of each send, costs 1.04 to 1.10 of the object send
+at those sizes. \code{sendmmsg} copies 32 datagrams in a call, and for
+a small datagram that costs less than any zero-copy send: named and
+mapped cost 1.16 to 1.29 of it at 64 and 256\,B, 1.41 to 1.58 at 1\KiB
+and 1.05 to 1.19 at 4\KiB. At 8160\,B they are level with it, at 0.95
+to 1.05. With segmentation offload a send carries eight datagrams. Eight
+workers that send objects then hand their NICs 87 to 88\,Gbit/s, as
+\code{sendmmsg} does, at 0.48 to 0.49 of its CPU per GB, and one worker
+sends at 0.83 to 0.84 of it. \sendzc from a registered buffer is the
+cheapest sender of these trains: an object send costs 1.03 to 1.05 of it
+on eight workers, where it carries 106\,Gbit/s, and 1.21 to 1.23 on
+one. A receiver follows the datagram's size. Up to 1\KiB a copy costs
+no more than an object, and named and mapped cost 1.03 to 1.15 of the
+cheaper copying receive. From 4\KiB the mapped receiver costs 0.89 to
+0.96 of it on one worker and 0.72 to 0.91 on eight, and the named
+receiver 1.03 to 1.06 and 0.80 to 0.95. At 8160\,B eight workers that
+receive objects take 63 to 67\,Gbit/s, where the copying receivers take
+54 to 58. A relay gains with the datagram's size too. From 4\KiB the
+named and the mapped relay cost 0.88 to 0.98 of the cheapest existing
+relay on one worker and 0.90 to 0.97 on eight; the named relay with
+offload on eight workers is the exception, at 1.05. Up to 1\KiB a
+relay's cost is its work per datagram, and the two cost 0.99 to 1.22 of
+the cheapest existing relay.
 
 % CLAIMS.md B66, B12.
 \paragraph{A program that reads the data.} Removing a copy helps only if
