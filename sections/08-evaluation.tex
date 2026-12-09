@@ -11,7 +11,7 @@
 % the commits that the patches apply to, run in one session with the lending rows (82a9b1a,
 % 6d0f200), FastClick's rows are of the same build (9b313bc), and the store's path and the flash
 % tier's memory are measured on it (189091a, a2c0b1b). Every number is a row of the repository's
-% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B86 to B89, B92 to B101); the row
+% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B84, B86 to B89, B92 to B101); the row
 % is named in a comment at its paragraph.
 % A red marker is a cell that has no number yet.
 %
@@ -115,6 +115,8 @@ sends mapped memory with \sendzc.}
 \end{figure*}
 
 % CLAIMS.md B92 (send), B89 (receive), B93 (forward), B94 (the two modes), B56 (the path).
+% The ratio to MSG_ZEROCOPY is B84's: the session of 2026-12-08, in which it ran beside the object
+% senders. In the send table of ead2762 its row is of that session and theirs of 2026-12-09.
 \paragraph{TCP by message size.} Figure~\ref{fig:tcp} sweeps the message
 size from 64\,B to 64\KiB in each direction. The workers send to,
 receive from and forward between several peers. One worker's panels
@@ -162,8 +164,8 @@ most of the copying path's cost and the lines separate. On one worker at
 0.77 to 0.87 of the copying receive and 0.71 to 0.72 of the copying
 relay. They cost less than each existing
 zero-copy path but one: 0.76 to 0.96 of \sendzc from a registered
-buffer, on small pages or on huge ones, whichever costs less, 0.60 to
-0.63 of \msgzc, 0.87 to 0.94 of the \sendzc relay, 0.38
+buffer, on small pages or on huge ones, whichever costs less, 0.63 to
+0.69 of \msgzc, 0.87 to 0.94 of the \sendzc relay, 0.38
 to 0.47 of TCP's mapped receive, and 0.72 to 0.82 of \recvzc, which copies
 on this device. \splice is level, at 0.92 to 1.01; it moves the same
 pages through a pipe, one stream at a time. With eight workers every
