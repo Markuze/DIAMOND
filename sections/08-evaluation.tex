@@ -3,15 +3,15 @@
 % (the store, the store with a flash tier on a RAM disk, the balancer). No tables.
 % The mechanisms are the tables pushed on 2026-12-07 (eval_results/micro_9k/ in the zc_proxy
 % repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for UDP on 2026-12-08 and 2026-12-09
-% (251eaec, 0da179e, ff8b8ac) and for TCP on 2026-12-09 (receive ac506c8, forward 9ded01c, send
-% ead2762): one build, four NICs, socket buffers at their defaults, and in every cell the median
+% (251eaec, 0da179e, ff8b8ac) and for TCP on 2026-12-09 (receive ac506c8 and, for the slots with a
+% header read, c66f7f5; forward 9ded01c; send ead2762): one build, four NICs, socket buffers at their defaults, and in every cell the median
 % of ten runs of 15 s for TCP and UDP, and of three for the round trips, a relay that reads, loss
 % and a stall. The applications are the median of ten runs on the same build (eval_results/macro/,
 % zc_proxy a4b0d2b to 620ebaa). Since 2026-12-09 the stock rows of Dragonfly and of HAProxy are
 % the commits that the patches apply to, run in one session with the lending rows (82a9b1a,
 % 6d0f200), FastClick's rows are of the same build (9b313bc), and the store's path and the flash
 % tier's memory are measured on it (189091a, a2c0b1b). Every number is a row of the repository's
-% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B84, B86 to B89, B92 to B101); the row
+% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B84, B86 to B89, B92 to B101, B103); the row
 % is named in a comment at its paragraph.
 % A red marker is a cell that has no number yet.
 %
@@ -105,7 +105,7 @@ delivered GB of named and of mapped as a ratio to the best existing
 mechanism at that size, with its value; the dashed line is one. Named is
 blue with circles and mapped is vermillion with squares. On receive the
 dashed vermillion line is a mapped receiver that leases the stream as
-slots, with no object. The existing
+slots, with no object, and does not read it. The existing
 zero-copy mechanisms have open marks, and the black dash-dotted line is
 the cheaper copying mode. Thin lines are the paths that take the stream
 and do no work per message; under 16\KiB the ratio is to the cheapest
@@ -114,7 +114,8 @@ sends mapped memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
 
-% CLAIMS.md B92 (send), B89 (receive), B93 (forward), B94 (the two modes), B56 (the path).
+% CLAIMS.md B92 (send), B89 (receive), B103 (the slots with a header read), B93 (forward), B94 (the
+% two modes), B56 (the path).
 % The ratio to MSG_ZEROCOPY is B84's: the session of 2026-12-08, in which it ran beside the object
 % senders. In the send table of ead2762 its row is of that session and theirs of 2026-12-09.
 \paragraph{TCP by message size.} Figure~\ref{fig:tcp} sweeps the message
@@ -133,7 +134,10 @@ does it with half of its core. Receiving, the copying receives take 24
 to 35\,Gbit/s at every message size and \recvzc 28. A worker that
 receives objects takes 42 to 52 at 4\KiB and 56 to 60 at 16 and
 64\KiB. One that leases the stream as slots of the mapped area and
-returns them in batches, with no object, takes 69 to 72 at every size. Forwarding at 16 and 64\KiB, a
+returns them in batches, with no object, takes 69 to 72 at every size
+when it does not read the stream. When it reads a header in every
+message it takes 29 at 64\,B and 65 at 64\KiB, where a copying receiver
+that reads the same headers takes 29 to 35. Forwarding at 16 and 64\KiB, a
 worker carries 30 to 35\,Gbit/s, against 14 for the copying
 relay and 18 to 20 for the \sendzc relay; \splice, which moves the
 stream with no message boundaries, carries 35 to 36.
@@ -146,8 +150,12 @@ of the cheapest existing sender on one worker and 0.60 to 0.89 on
 eight. On receive the application chooses how it takes the stream. The
 copying receivers take it as it comes, up to 64\KiB at a call, and find
 the messages in it themselves. A mapped receiver that leases slots takes
-it the same way, without the copy: it costs 0.66 to 0.70 of the copying
-receive at every message size on one worker and 0.80 to 0.87 on eight. A receiver that asks for
+it the same way, without the copy. When it does not read the stream it
+costs 0.66 to 0.70 of the copying receive at every message size on one
+worker and 0.80 to 0.87 on eight. When both read a header in every
+message they cost the same at 64\,B, where the headers are every cache
+line of the stream (0.99 on one worker, 1.05 on eight), and the slots
+cost 0.82 at 1\KiB and 0.69 at 64\KiB (0.88 and 0.83 on eight). A receiver that asks for
 an object for each message pays for each one: 4.0 to 4.6 times the
 copying receive at 64\,B, 1.7 to 2.4 times at 256\,B and 1.2 to 1.4
 times at 1\KiB. At 4\KiB an object costs no more than the copy, 0.80 to
