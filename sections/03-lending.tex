@@ -1,68 +1,91 @@
 \section{Lending Kernel-Owned Buffers}
 \label{sec:lending}
 
-Whether a value arrived on a socket or came from a block read, the cache
-indexes it the same way. It holds a handle to a completed \emph{object}.
-The kernel records the object's length and the location of its bytes.
-
-Both modes use this handle (Figure~\ref{fig:arch}). In named mode,
-the server can copy out a field or submit the object for I/O through
-checked operations. In mapped mode, separate authority to map the I/O
-area also lets the server locate and edit the bytes in place. In either
-mode, the endpoint sets the unit of transfer. TCP can send a range of the
-object, UDP sends a whole datagram, and a block write takes a whole
-object in a device-compatible layout.
+When can the key-value store evict a value that it is still sending to a
+client? The store can remove the key from its index immediately, so
+later lookups miss. It still owes the client the rest of the reply.
+In both \sys modes, the index holds a handle to an \emph{object}. Its
+description tells the kernel how many bytes belong to the value and
+where to find them.
 
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
 \label{sec:named:objects}
 
-Follow a TCP \code{GET} whose value spans two pages. The cache needs a
-name for lookup, the send needs a description of the value as it queues
-the reply, and TCP needs the pages that carry the bytes.
+Consider a TCP \code{GET} for a value that spans two pages.
+Figure~\ref{fig:object-lifetimes} shows how the cache, the send, and TCP
+can finish using that value at different times.
 
-\begin{enumerate}
-\setlength{\itemsep}{2pt}
-\item \textbf{Handle lifetime.} A reusable send leaves the handle available
-  for the next lookup. Evicting the key removes the index entry, but a
-  submitted send may still be waiting for the kernel to look up the handle.
-  The cache can safely release the handle once every such request has
-  acquired its own reference. Release prevents future lookups. Keeping the
-  handle until those sends complete is one way to avoid a race.
-\item \textbf{Operation lifetime.} When the kernel resolves the handle, the
-  send takes a reference to the object's description. We call this step
-  \emph{admission}. If the socket fills after the first page, this send
-  keeps its position and resumes at the first unqueued byte. It drops its
-  reference when it finishes or fails. A TCP send marked as the last use
-  consumes the handle at admission, even if the send later fails.
-\item \textbf{Page lifetime.} TCP takes references to the pages as it queues
-  their bytes. A send completion reports how much TCP accepted. TCP may
-  still need those pages for retransmission after the handle and the send
-  are gone. A sent mapped object keeps its pool references until all its
-  pages pass the reclamation check (\S\ref{sec:mapped:recycle}).
-\end{enumerate}
+\noindent\textbf{Handle lifetime.} A submitted send may still be waiting
+for the kernel to look up its handle. At lookup, the send acquires its
+own reference to the object, a step we call \emph{admission}. The store
+can release the handle once all sends that need it have been admitted.
+Our cache keeps it through send completion (\S\ref{sec:named:capture}).
+A TCP send marked as the last use consumes the handle at admission,
+even if that send later fails.
 
-The same distinction holds for other endpoints. A successful UDP send
-means the local stack accepted the whole datagram. A block write holds
-the object description through device completion. In either mode the
-server receives the I/O result, and the kernel tracks the remaining page
-references.
+\noindent\textbf{Operation lifetime.} Suppose the socket fills after
+the send queues the first page. The send keeps both its reference to
+the object and its position in the reply. When space becomes available,
+it can queue the second page even if the store has released the handle.
+The send drops its reference when it finishes or fails.
 
-\subsection{Representing and bounding retained data}
+\noindent\textbf{Page lifetime.} TCP takes a reference to each page
+as it queues the bytes. A successful send reports how many bytes TCP
+accepted. TCP may still need a page for retransmission, so a mapped
+store must preserve those bytes even after the send completes
+(\S\ref{sec:mapped:objects}).
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=.95pt,y=1pt,font=\footnotesize,
+    event/.style={above,inner sep=1.6pt},
+    lifetime/.style={line width=1.5pt,line cap=round}]
+  % The rows show references held by three users in one possible execution.
+  \node[anchor=east] at (60,40) {Cache handle};
+  \node[anchor=east] at (60,20) {Send reference};
+  \node[anchor=east] at (60,0)  {TCP page reference};
+  \draw[lifetime] (68,40) -- (153,40);
+  \draw[lifetime] (98,20) -- (193,20);
+  \draw[lifetime] (125,0) -- (233,0);
+  \foreach \x/\y in {68/40,153/40,98/20,193/20,125/0,233/0}
+    \draw (\x,\y-2) -- (\x,\y+2);
+  \node[event,anchor=south west] at (68,40) {Published};
+  \node[event] at (153,40) {Released};
+  \node[event] at (98,20) {Send admitted};
+  \node[event] at (193,20) {Send completes};
+  \node[event] at (125,0) {First page queued};
+  \node[event,anchor=south east] at (233,0) {Last TCP use};
+  \draw[->,thin] (68,-10) -- (233,-10) node[pos=.54,fill=white,
+    inner xsep=3pt,inner ysep=0pt] {Time};
+\end{tikzpicture}
+\caption{One possible ordering for a TCP reply. TCP can retain the first
+page after both the cache and the send have dropped their references.}
+\label{fig:object-lifetimes}
+\end{figure}
+
+The unit of I/O and the meaning of completion depend on the endpoint.
+TCP can send a range of an object. UDP sends a whole datagram and
+reports whether the local stack accepted it. A named block write takes
+a whole object in a layout the device accepts and holds its reference
+through device completion.
+
+\subsection{The cost of tracking retained data}
 \label{sec:lending:cost}
 
-The kernel's \emph{object store} maps each handle to a fixed-size
-\emph{head} that records the object's length and state. The head points
-to a chain of \emph{segments}, each describing a range in one backing
-buffer. A value that arrived in several packets can therefore occupy
-several segments and still need only one index entry.
+How much state must the kernel keep for one cached value? The \emph{object
+store} reserves two kinds of entries at registration. A \emph{head}
+records the length and state of one object. It points to a list of
+\emph{segments}, each describing a byte range in one backing buffer.
+If the two pages in our example each supply one range, the value uses
+one head and two segments. A store holding many fragmented values can
+therefore run out of segments even while it has heads to spare.
 
-At registration the kernel reserves arrays of heads and segments. The
-head capacity bounds how many objects the store can describe. The segment
-capacity bounds how many buffer ranges those objects can span. After the
-handle and the operations release an ordinary object, its entries can be
-reused while a socket still holds its pages. A sent mapped receive object
-keeps its entries until the kernel releases the object's pool references.
-Socket queues,
-buffers for copied data and mapped I/O areas have their own memory costs
-(\S\ref{sec:named:memory}, \S\ref{sec:mapped:recycle}).
+These limits bound the space for describing the data. For an object in
+ordinary kernel buffers, the kernel can reuse its head and segments
+once the handle and operations have released it, even while TCP holds
+a page. For a sent mapped receive object, the kernel needs the segment
+list to check every page for outside references. Once all pages pass,
+it drops the object's pool references together (\S\ref{sec:mapped:recycle}).
+Socket queues, copied payload, and the mapped area have separate
+memory costs (\S\ref{sec:named:memory}, \S\ref{sec:mapped:recycle}).
