@@ -69,14 +69,14 @@ store must preserve those bytes even after the send completes
   \draw[cycle arrow,dashed] (pool.west) -- (-106,-136) --
     node[cycle label,right] {Get a\\buffer} ([xshift=-26pt]driver.south);
   \draw[cycle arrow,dashed] (pool.east) -- (112,-136) --
-    node[cycle label,left,pos=.18] {Access payload\\via kernel} ([xshift=32pt]app.south);
+    node[cycle label,left,pos=.18] {Get object\\handle} ([xshift=32pt]app.south);
 \end{tikzpicture}
-\caption{Buffer life cycle, illustrated for network receive. The driver
-takes a buffer from the pool for the device to fill. The dashed arrow to
-the application shows access to the filled payload through a kernel-issued
-handle. Releasing the handle drops the application's reference to the
-object. The kernel rechecks the page as references are released and
-returns recycled pages to the pool.}
+\caption{Buffer life cycle for network receive. The device fills the
+buffer, and the kernel lends the payload by object handle. Named mode
+supports reading and resending by handle. Mapped mode also permits
+in-place edits before a send. Releasing the handle drops the application's
+object reference. The kernel can recycle the page once the last object
+or transfer releases its reference.}
 \label{fig:object-lifetimes}
 \end{figure}
 
