@@ -350,8 +350,9 @@ MICA~\cite{mica}, which bypasses the kernel.}
 \label{fig:store}
 \end{figure}
 
-% CLAIMS.md B95 (Dragonfly), B73 (memcached, gets only, named mode; the owner, 2026-12-10), B101
-% (the path), B50 (autocorking, above).
+% CLAIMS.md B95 (Dragonfly; its process's cores at one rate since 2026-12-10, the owner: "Yes, add
+% it"), B73 (memcached, gets only, named mode; the owner, 2026-12-10), B101 (the path), B50
+% (autocorking, above).
 \paragraph{By value size.} Figure~\ref{fig:store} repeats what the
 mechanisms show. Up to 16\KiB a request is parsing, hashing and a
 system call, and a store with lent values copies the value as before:
@@ -359,8 +360,12 @@ Dragonfly costs 0.91 to 0.99 of its stock self. From 64\KiB every build
 carries 46 to 47\,Gbit/s, which is what the path carries, and they
 differ in what a delivered GB costs. With lent values Dragonfly costs
 0.87 of its stock self at 64\KiB and 0.67 to 0.70 at 256\KiB and
-1\MiB. Named and mapped are again one curve, within 6\%: a store does
-not read the values it serves. memcached, which lends a value of
+1\MiB. The saving is in the store's own process: to fill the path it
+keeps 2.5, 1.2 and 0.6 cores busy at these sizes, where stock Dragonfly
+keeps 3.2, 2.6 and 2.2; the kernel's packet processing in interrupt
+context takes 2.0 to 2.6 cores more with every build. Named and mapped
+are again one curve, within 6\%: a store does not read the values it
+serves. memcached, which lends a value of
 32\KiB or more, shows the same against its stock self: 0.99 to 1.00 up
 to 16\KiB, then 0.75, 0.57 and 0.65.
 
