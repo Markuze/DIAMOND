@@ -60,8 +60,9 @@ store must preserve those bytes even after the send completes
   \draw[recycle arrow] (66,-70) -| node[recycle label,above,pos=.26] {Yes} (keep.south);
   \draw[recycle arrow] (0,-83) -- node[recycle label,left] {No} (recycle.north);
 \end{tikzpicture}
-\caption{An object or a transfer can keep a page in use. The kernel can
-recycle the page only after both kinds of references are gone.}
+\caption{Releasing a handle drops the application's reference to the
+object. The kernel keeps each page in use while any object or transfer
+still holds a reference to it.}
 \label{fig:object-lifetimes}
 \end{figure}
 
