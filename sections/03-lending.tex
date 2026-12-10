@@ -6,9 +6,9 @@ kernel know when it can recycle the underlying pages? In both \sys
 modes, the application holds a handle to an \emph{object}, a byte range
 that may span several buffers. An I/O operation takes its own reference
 to the object when it looks up the handle, so it can finish even if the
-application releases the handle. After the operation completes, the
-pages may still be needed for queued I/O or held by other objects. The
-kernel can recycle a page only after the last reference to it is released.
+application releases the handle. Queued I/O or other objects may still
+hold references to the same pages after the operation completes, so the
+kernel recycles a page only after its last reference is released.
 
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
