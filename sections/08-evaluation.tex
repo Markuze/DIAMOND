@@ -107,17 +107,19 @@ and eight each hold eight connections over four NICs. Rate rows: the Gbit/s the
 workers carry. Ratio rows: the host CPU per
 delivered GB of named and of mapped as a ratio to the best existing
 mechanism at that size, with its value; the dashed line is one. Named is
-blue with circles and mapped is vermillion with squares. On receive the
-dashed vermillion line is a mapped receiver that leases the stream as
-slots, with no object, and does not read it. The existing
+blue with circles and mapped is vermillion with squares. The existing
 zero-copy mechanisms have open marks, and the black dash-dotted line is
 the cheaper copying mode. Thin lines are the paths that take the stream
 and do no work per message; under 16\KiB the ratio is to the cheapest
-path that finds each message. The gray line is a control: a relay that
-sends mapped memory with \sendzc.}
+path that finds each message. The gray lines are controls on the mapped
+area. On receive it is a receiver that leases the stream as slots of
+the area, with no object, and does not read it; its ratio is drawn in
+gray. On forward it is a relay that sends mapped memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
 
+% The receive panels' slot line is a gray control since 2026-12-10 (the owner: "Yes, make it a
+% control"): it is mapped mode's memory without the object layer, and not a mode.
 % CLAIMS.md B92 (send), B89 (receive), B103 (the slots with a header read), B93 (forward), B94 (the
 % two modes), B56 (the path), B107 (the SEND_ZC relay on huge pages, three runs).
 % The ratio to MSG_ZEROCOPY is B84's: the session of 2026-12-08, in which it ran beside the object
@@ -137,9 +139,9 @@ to 55\,Gbit/s, where the path carries 54 to 57, and an object sender
 does it with half of its core. Receiving, the copying receives take 24
 to 35\,Gbit/s at every message size and \recvzc 28. A worker that
 receives objects takes 42 to 52 at 4\KiB and 56 to 60 at 16 and
-64\KiB. One that leases the stream as slots of the mapped area and
-returns them in batches, with no object, takes 69 to 72 at every size
-when it does not read the stream. When it reads a header in every
+64\KiB. The control is the mapped area with no object made: a worker
+that leases the stream as slots of the area and returns them in batches
+takes 69 to 72 at every size when it does not read the stream. When it reads a header in every
 message it takes 29 at 64\,B and 65 at 64\KiB, where a copying receiver
 that reads the same headers takes 29 to 35. Forwarding at 16 and 64\KiB, a
 worker carries 30 to 35\,Gbit/s, against 14 for the copying
@@ -153,8 +155,8 @@ than to reference. An object send therefore copies a payload of up to
 of the cheapest existing sender on one worker and 0.60 to 0.89 on
 eight. On receive the application chooses how it takes the stream. The
 copying receivers take it as it comes, up to 64\KiB at a call, and find
-the messages in it themselves. A mapped receiver that leases slots takes
-it the same way, without the copy. When it does not read the stream it
+the messages in it themselves. The control, which leases slots of the
+mapped area, takes it the same way, without the copy. When it does not read the stream it
 costs 0.66 to 0.70 of the copying receive at every message size on one
 worker and 0.80 to 0.87 on eight. When both read a header in every
 message they cost the same at 64\,B, where the headers are every cache
