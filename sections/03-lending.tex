@@ -50,7 +50,7 @@ store must preserve those bytes even after the send completes
   \node[cycle box] (driver) at (-80,0) {\textbf{Driver}\\Posts a\\receive buffer};
   \node[cycle box] (kernel) at (0,0) {\textbf{Kernel}\\Lends payload\\by handle};
   \node[cycle box] (app) at (80,0) {\textbf{Application}\\Uses or releases\\the handle};
-  \node[cycle box] (pool) at (0,-136) {Receive\\buffer pool};
+  \node[cycle box] (pool) at (0,-136) {I/O\\ buffer pool};
 
   \draw (0,-46) -- (58,-65) -- (0,-84) -- (-58,-65) -- cycle;
   \node[align=center,inner sep=0pt] at (0,-67) {Object or transfer\\holds page?};
