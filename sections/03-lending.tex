@@ -3,7 +3,7 @@
 
 An application may want to reuse data after the read or receive that supplied it completes. With \sys, the application can keep a handle to those bytes and reuse the same handle across later I/O requests. The handle names an \emph{object}, a range of bytes that can span several buffers.
 
-When the application submits another request with that handle, the kernel uses it to find the object and takes a reference on the request's behalf. With its own reference, the request can continue even if the application releases the handle. Once the request finishes, the kernel drops that reference.
+When the application submits another request with that handle, the kernel uses it to locate the object and takes a reference on the request's behalf. With its own reference, the request can continue even if the application releases the handle. Once the request finishes, the kernel drops that reference.
 
 Some requests finish as soon as they queue the data for transfer. When the kernel queues a transfer, it takes separate references to the pages that hold the bytes. These references keep the pages available until the transfer is done with them. Other objects may still refer to the same pages, so the kernel can recycle a page only after every transfer and every object using that page has released its reference.
 
@@ -31,7 +31,7 @@ Some requests finish as soon as they queue the data for transfer. When the kerne
   \draw[flow] (driver.south) -- (60,-58);
 
   \node[named box] (named) at (-60,-107) {\textbf{Application}\\Reads or resends\\by handle};
-  \node[mapped box] (mapped) at (60,-107) {\textbf{Application}\\Edits in place\\or resends};
+  \node[mapped box] (mapped) at (60,-107) {\textbf{Application}\\Edits/reads in place\\ or resends by handle};
   \draw[flow] (-60,-78) -- (named.north);
   \draw[flow] (60,-78) -- (mapped.north);
   \draw[line] (named.south) |- (0,-133);
