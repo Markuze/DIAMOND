@@ -49,26 +49,26 @@ store must preserve those bytes even after the send completes
     recycle label/.style={font=\footnotesize,inner sep=1.5pt},
     recycle arrow/.style={->,semithick}]
   \node[recycle box] (driver) at (0,0) {\textbf{Driver} posts\\a receive buffer};
-  \node[recycle box] (kernel) at (0,-38) {\textbf{Kernel} lends payload\\by handle};
-  \node[recycle box] (app) at (0,-70) {\textbf{Application} uses the\\handle, then releases it};
-  \node[recycle test] at (0,-120.5) {Object or transfer\\holds page?};
-  \node[recycle box] (keep) at (126,-118) {Keep the page};
-  \node[recycle box] (recycle) at (0,-166) {Page eligible\\for recycling};
+  \node[recycle box] (kernel) at (130,0) {\textbf{Kernel} lends payload\\by handle};
+  \node[recycle box] (app) at (130,-56) {\textbf{Application} uses the\\handle, then releases it};
+  \node[recycle test] at (0,-58.5) {Object or transfer\\holds page?};
+  \node[recycle box] (keep) at (130,-114) {Keep the page};
+  \node[recycle box] (recycle) at (0,-114) {Page eligible\\for recycling};
 
-  \draw (0,-96) -- (53,-118) -- (0,-140) -- (-53,-118) -- cycle;
-  \draw[recycle arrow] (driver.south) --
-    node[recycle label,right] {Device fills buffer} (kernel.north);
+  \draw (0,-34) -- (53,-56) -- (0,-78) -- (-53,-56) -- cycle;
+  \draw[recycle arrow] (driver.east) --
+    node[recycle label,above,align=center] {Device\\fills it} (kernel.west);
   \draw[recycle arrow] (kernel.south) -- (app.north);
-  \draw[recycle arrow] (app.south) --
-    node[recycle label,right] {As page references are released} (0,-96);
-  \draw[recycle arrow] (53,-118) -- node[recycle label,above] {Yes} (keep.west);
-  \draw[recycle arrow] (0,-140) -- node[recycle label,left] {No} (recycle.north);
-  \draw[recycle arrow,dashed] (recycle.west) -- (-63,-166) -- (-63,0) -- (driver.west);
+  \draw[recycle arrow] (app.west) -- (53,-56);
+  \draw[recycle arrow] (26.5,-67) -- node[recycle label,below] {Yes} (67,-67)
+    |- (keep.west);
+  \draw[recycle arrow] (0,-78) -- node[recycle label,left] {No} (recycle.north);
+  \draw[recycle arrow,dashed] (recycle.west) -- (-61,-114) -- (-61,0) -- (driver.west);
 \end{tikzpicture}
 \caption{Life cycle of a receive buffer. Releasing the handle drops the
-application's reference to the object. The kernel keeps each page in use
-while an object or transfer holds a reference to it. The driver can post
-a recycled buffer again.}
+application's reference to the object. As page references are released,
+the kernel checks whether an object or transfer still holds the page.
+The driver can post a recycled buffer again.}
 \label{fig:object-lifetimes}
 \end{figure}
 
