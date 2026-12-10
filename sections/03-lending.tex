@@ -70,12 +70,7 @@ uses ordinary kernel buffers. The mapped path (orange) uses kernel-owned dedicat
 \label{sec:named:objects}
 
 
-Consider a two-page value that the key-value store from
-Section~\ref{sec:intro} retains by handle after a network receive or
-block read. The store can reuse it to reply to a client, forward it
-to a replica, or write it back to storage. If the store removes the
-key from its index during any of these operations, later lookups miss.
-The operation already using the value still needs both pages.
+The application's handle, an I/O request, and the pages that hold the data each have their own lifetime. Consider a two-page value that the key-value store from Section~\ref{sec:intro} retains by handle after a network receive or block read. The store can reuse it to reply to a client, forward it to a replica, or write it back to storage. If the store removes the key from its index during any of these operations, later lookups miss. The operation already using the value still needs both pages.
 
 \noindent\textbf{Handle lifetime.} When the store removes the key, some
 requests may still be waiting for the kernel to look up the handle.
