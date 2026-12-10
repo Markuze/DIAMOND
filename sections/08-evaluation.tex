@@ -110,14 +110,21 @@ mechanism at that size, with its value; the dashed line is one. Named is
 blue with circles and mapped is vermillion with squares. The existing
 zero-copy mechanisms have open marks, and the black dash-dotted line is
 the cheaper copying mode. Thin lines are the paths that take the stream
-and do no work per message; under 16\KiB the ratio is to the cheapest
-path that finds each message. The gray lines are controls on the mapped
-area. On receive it is a receiver that leases the stream as slots of
-the area, with no object, and does not read it; its ratio is drawn in
-gray. On forward it is a relay that sends mapped memory with \sendzc.}
+and do no work per message, among them the copying receivers, which take
+64\KiB at a call. Under 16\KiB the ratio is to the cheapest path that
+does its work for each message; no existing receiver does, so the
+receive panels have no ratio there. The gray lines are controls on the
+mapped area. On receive it is a receiver that leases the stream as slots
+of the area, with no object, and does not read it; its ratio, to the
+copying receive, is drawn in gray. On forward it is a relay that sends
+mapped memory with \sendzc.}
 \label{fig:tcp}
 \end{figure*}
 
+% The receive panels have no ratio of named or mapped under 16 KiB since 2026-12-10 (the owner:
+% "Yes, take them out"): the copying receivers take 64 KiB at a call and ours make an object for
+% each message, unlike units. The 4.0 to 4.6 at 64 B is in CLAIMS.md B89 and is not quoted. E114
+% asks for the receivers that take a buffer for each message.
 % The receive panels' slot line is a gray control since 2026-12-10 (the owner: "Yes, make it a
 % control"): it is mapped mode's memory without the object layer, and not a mode.
 % CLAIMS.md B92 (send), B89 (receive), B103 (the slots with a header read), B93 (forward), B94 (the
@@ -153,21 +160,20 @@ work per message is the cost, and a few hundred bytes cost less to copy
 than to reference. An object send therefore copies a payload of up to
 256\,B into the packet. Up to 1\KiB named and mapped cost 0.98 to 1.02
 of the cheapest existing sender on one worker and 0.60 to 0.89 on
-eight. On receive the application chooses how it takes the stream. The
-copying receivers take it as it comes, up to 64\KiB at a call, and find
-the messages in it themselves. The control, which leases slots of the
-mapped area, takes it the same way, without the copy. When it does not read the stream it
-costs 0.66 to 0.70 of the copying receive at every message size on one
-worker and 0.80 to 0.87 on eight. When both read a header in every
+eight. On receive the copying receivers take the stream as it comes,
+64\KiB at a call whatever the size of the messages in it, and do no
+work for a message, so their lines are level. The control takes the
+stream the same way, without the copy. When it does not read the stream
+it costs 0.66 to 0.70 of the copying receive at every message size on
+one worker and 0.80 to 0.87 on eight. When both read a header in every
 message they cost the same at 64\,B, where the headers are every cache
 line of the stream (0.99 on one worker, 1.05 on eight), and the slots
-cost 0.82 at 1\KiB and 0.69 at 64\KiB (0.88 and 0.83 on eight). A receiver that asks for
-an object for each message pays for each one: 4.0 to 4.6 times the
-copying receive at 64\,B, 1.7 to 2.4 times at 256\,B and 1.2 to 1.4
-times at 1\KiB. At 4\KiB an object costs no more than the copy, 0.80 to
-0.99 of it, and from 16\KiB less, 0.77 to 0.96. An application need not
-pay for an object that it does not use. The ones below copy a payload
-this small, as they did before. A relay does work for each message
+cost 0.82 at 1\KiB and 0.69 at 64\KiB (0.88 and 0.83 on eight). Named
+and mapped make an object for each message. No existing receiver in the
+comparison hands over each message in a buffer of its own, so under
+16\KiB their cost has no counterpart and the figure draws no ratio
+there. From 16\KiB an object costs 0.77 to 0.96 of the copying
+receive. A relay does work for each message
 however it receives: it finds the message and sends it. Up to 4\KiB a
 named or a mapped relay costs 0.67 to 0.97 of the cheapest existing
 relay that finds each message on one worker, and 0.56 to 0.99 on eight.
