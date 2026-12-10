@@ -57,7 +57,7 @@ Some requests finish as soon as they queue the data for transfer. When the kerne
   \draw[flow,mappedOutline] (pool.east) -- (117,-253) --
     node[note,left,pos=.32] {Get a\\buffer} (117,-24) -- (driver.east);
   \draw[flow,mappedOutline] ([xshift=24pt]pool.north) --
-    node[note,left,pos=.35] {Read/write\\payload} ([xshift=24pt]mapped.south);
+    node[note,left,pos=.35] {Get a\\ buffer} ([xshift=24pt]mapped.south);
 \end{tikzpicture}
 \caption{Buffer lending and recycling in \sys. The named path (blue)
 lends bytes from ordinary kernel buffers. The mapped path (orange)
