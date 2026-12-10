@@ -34,24 +34,21 @@ Some requests finish as soon as they queue the data for transfer. When the kerne
   \node[mapped box] (mapped) at (60,-107) {\textbf{Application}\\Edits in place\\or resends};
   \draw[flow] (-60,-78) -- (named.north);
   \draw[flow] (60,-78) -- (mapped.north);
-  \draw[line] (named.south) |- (0,-136);
-  \draw[line] (mapped.south) |- (0,-136);
-  \draw[flow] (0,-136) -- (0,-147);
+  \draw[line] (named.south) |- (0,-133);
+  \draw[line] (mapped.south) |- (0,-133);
+  \draw[flow] (0,-133) -- (0,-157);
 
-  \draw (0,-147) -- (60,-166) -- (0,-185) -- (-60,-166) -- cycle;
-  \node[align=center,inner sep=0pt] at (0,-168)
+  \draw (0,-157) -- (60,-176) -- (0,-195) -- (-60,-176) -- cycle;
+  \node[align=center,inner sep=0pt] at (0,-178)
     {Object or transfer\\holds the page?};
-  \coordinate (branch) at (0,-196);
-  \draw[line] (0,-185) -- (branch);
-  \draw[flow] (branch) -- node[note,above,pos=.67] {Yes.\\Keep the page}
-    (-113,-196) -- (-113,-136) -- (0,-136);
-  \node[note,anchor=west] at (-112,-149) {Recheck when a\\reference is released};
-  \fill (branch) circle (.85pt);
+  \draw[line] (-60,-176) -- node[note,below] {Yes.\\Keep the page}
+    (-113,-176) -- (-113,-133) -- (0,-133);
+  \node[note,anchor=west] at (-112,-151) {Recheck when a\\reference is released};
 
   \node[named box] (kernel memory) at (-60,-253) {Ordinary kernel\\memory};
   \node[mapped box] (pool) at (60,-253) {I/O memory\\pool};
   \coordinate (recycle) at (0,-224);
-  \draw[line] (branch) -- node[note,left] {No.\\Recycle} (recycle);
+  \draw[line] (0,-195) -- node[note,left] {No.\\Recycle} (recycle);
   \draw[flow,namedOutline] (recycle) -- node[note,above,pos=.73] {Named}
     (-60,-224) -- (kernel memory.north);
   \draw[flow,mappedOutline] (recycle) -- node[note,above,pos=.73] {Mapped}
@@ -59,6 +56,8 @@ Some requests finish as soon as they queue the data for transfer. When the kerne
   \fill (recycle) circle (.85pt);
   \draw[flow,mappedOutline] (pool.east) -- (117,-253) --
     node[note,left,pos=.32] {Get a\\buffer} (117,-24) -- (driver.east);
+  \draw[flow,mappedOutline] ([xshift=24pt]pool.north) --
+    node[note,left,pos=.35] {Read/write\\payload} ([xshift=24pt]mapped.south);
 \end{tikzpicture}
 \caption{Buffer lending and recycling in \sys. The named path (blue)
 lends bytes from ordinary kernel buffers. The mapped path (orange)
