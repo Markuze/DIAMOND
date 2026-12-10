@@ -76,7 +76,7 @@ The application's handle, an I/O request, and the buffers that hold the data eac
 
 \noindent\textbf{Operation lifetime.} Each request keeps its object reference until it finishes or fails. In our example, the named block write holds that reference until the device finishes the write. For a TCP or UDP send, the network stack takes its own references to the bytes it queues. The send request can therefore finish before those bytes go out on the wire.
 
-\noindent\textbf{Buffer lifetime.} A buffer's lifetime is how long its current bytes must be preserved. If the store keeps the handle after a block write, the bytes remain available for later I/O. Even after the store releases the handle, the network stack may still need those bytes for a queued UDP datagram or a TCP retransmission. The kernel can recycle a buffer only after every object and transfer has finished using it. A store that edits mapped bytes in place must first establish exclusive use of those bytes (\S\ref{sec:mapped:objects}).
+\noindent\textbf{Buffer lifetime.} A buffer's lifetime is how long its current bytes must be preserved. If the store keeps the handle after a block write, the bytes remain available for later I/O. Even after the store releases the handle, the network stack may still need those bytes for a queued UDP datagram or a TCP retransmission. The kernel can recycle a buffer only after every object and transfer has finished using it. A store that edits mapped bytes in place must first establish exclusive use of those bytes.
 
 \subsection{The cost of tracking retained data}
 \label{sec:lending:cost}
