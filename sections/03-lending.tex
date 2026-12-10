@@ -1,11 +1,11 @@
 \section{\sys: The Buffer Lending Model}
 \label{sec:lending}
 
-Figure~\ref{fig:object-lifetimes} shows how \sys keeps I/O data available for reuse and when the kernel can recycle its pages. In both modes, the kernel gives the application a handle to an \emph{object}, a range of bytes that can span several buffers. Once the read or receive that supplied the data completes, the application can keep the handle and use it in later I/O requests.
+Figure~\ref{fig:object-lifetimes} shows how \sys keeps I/O data available for reuse and when the kernel can recycle its pages. In both modes, the kernel gives the application a handle to an \emph{object}, a range of bytes that can span several buffers. After a network receive or a block read supplies the data, the application can keep the handle and use it in later I/O requests.
 
 When the application submits another request with that handle, the kernel translates it to the object's address and then takes a reference on the request's behalf. With its own reference, the request can continue even if the application releases the handle. Once the request finishes, the kernel drops that reference.
 
-Some requests finish as soon as they queue the data for transfer. When the kernel queues a transfer, it takes separate references to the pages that hold the bytes. These references keep the pages available until the transfer is done with them. Other objects may still refer to the same pages, so the kernel can recycle a page only after every transfer and every object using that page has released its reference.
+The buffers can outlive the request. A transfer that continues after the request finishes keeps its own references to the pages. Other objects may share those pages, too. The kernel can recycle a page only after every object and transfer using it has released its reference.
 
 \begin{figure}[!t]
 \centering
@@ -70,7 +70,7 @@ uses ordinary kernel buffers. The mapped path (orange) uses kernel-owned dedicat
 \label{sec:named:objects}
 
 
-The application's handle, an I/O request, and the buffers that hold the data each have their own lifetime. Consider a two-page value that the key-value store from Section~\ref{sec:intro} retains by handle after a network receive or block read. The store can reuse it to reply to a client, forward it to a replica, or write it back to storage. If the store removes the key from its index during any of these operations, later lookups miss. The operation already using the value still needs both pages.
+The application's handle, an I/O request, and the buffers that hold the data each have their own lifetime. Consider a two-page value that the key-value store from Section~\ref{sec:intro} retains by handle after a network receive or block read. The store can reuse it to reply to a client, forward it to a replica, or write it back to storage. If the store removes the key from its index during a block write, later lookups miss, but the device still needs both pages to finish the write.
 
 \noindent\textbf{Handle lifetime.} When the store removes the key, some
 requests may still be waiting for the kernel to look up the handle.
@@ -79,23 +79,24 @@ step we call \emph{admission}. The store can release the handle once
 the kernel has admitted every request that needs it.
 
 \noindent\textbf{Operation lifetime.} An admitted request keeps its
-object reference until it finishes or fails. The endpoint determines
-what completion reports. A TCP send can use part of an object and
-reports how many bytes the stack accepted. A UDP send reports whether
-the stack accepted the entire datagram. A named block write takes a
-whole object in a device-compatible layout and holds its reference
-through device completion.
+object reference until it finishes or fails. A named block write takes
+a whole object in a device-compatible layout and completes when the
+device finishes. Network sends can complete once the stack accepts the
+data. A TCP send reports how many bytes the stack accepted. A UDP
+send reports whether the stack accepted the entire datagram.
 
 \noindent\textbf{Buffer lifetime.} A buffer's lifetime covers how long
 its current bytes must be preserved for the objects and transfers
-using them. A queued datagram or a stream range kept for retransmission
-can hold separate page references after the send completes. A mapped
-store must wait for transfers to finish using those bytes before
-editing them again (\S\ref{sec:mapped:objects}). In ordinary kernel
-memory, one page can become eligible for recycling while the other
-is still in use. For a sent mapped receive object, the kernel releases
-both pages' pool references together once both pages are free of
-outside references (\S\ref{sec:mapped:recycle}).
+using them. After a block write completes, a retained handle can
+keep the bytes available for later I/O. A queued datagram or a stream
+range awaiting retransmission can keep pages in use after a send
+completes even if the store has released its handle. A mapped store must
+wait for transfers to finish using those bytes before editing them
+again (\S\ref{sec:mapped:objects}). In ordinary kernel memory, one
+page can become eligible for recycling while the other is still in
+use. For a sent mapped receive object, the kernel releases both pages'
+pool references together once both pages are free of outside references
+(\S\ref{sec:mapped:recycle}).
 
 \subsection{The cost of tracking retained data}
 \label{sec:lending:cost}
@@ -110,9 +111,10 @@ therefore run out of segments even while it has heads to spare.
 
 These limits bound the space for describing the data. For an object in
 ordinary kernel buffers, the kernel can reuse its head and segments
-once the handle and operations have released it, even while TCP holds
-a page. For a sent mapped receive object, the kernel needs the segment
-list to check every page for outside references. Once all pages pass,
-it drops the object's pool references together (\S\ref{sec:mapped:recycle}).
+once the handle and operations have released it, even while the network
+stack holds a page. For a sent mapped receive object, the kernel needs
+the segment list to check every page for outside references. Once all
+pages pass, it drops the object's pool references together
+(\S\ref{sec:mapped:recycle}).
 Socket queues, copied payload, and the mapped area have separate
 memory costs (\S\ref{sec:named:memory}, \S\ref{sec:mapped:recycle}).
