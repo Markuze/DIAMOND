@@ -13,6 +13,8 @@ parts of other records.
 On a TCP \code{SET}, the server reads the key and value length, then
 captures that many bytes as an object. Each subsequent \code{GET} can
 send the value by handle and make progress independently of other sends.
+For a TCP send marked as the last use, the kernel removes the handle
+at admission, even if the send later fails.
 
 With UDP, the relay can capture the whole datagram, read just the key
 and forward the object to one recipient. The datagram send consumes its
