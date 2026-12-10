@@ -65,18 +65,21 @@ uses ordinary kernel buffers. The mapped path (orange) uses kernel-owned dedicat
 \label{fig:object-lifetimes}
 \end{figure}
 
+
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
 \label{sec:named:objects}
 
+The application's handle, an I/O request, and the buffers that hold the data each have their own lifetime. In our key-value store example, one handle names a value that spans two pages. A handle can name the bytes for a TCP reply, a UDP datagram to forward, or a block write.
 
-The application's handle, an I/O request, and the buffers that hold the data each have their own lifetime. Consider a cache miss in our key-value store example. The store reads a two-page value from a block device and keeps its handle in the index. It can use that handle for a TCP reply or a later block write. For UDP, consider a relay that forwards a received datagram by handle.
 
-\noindent\textbf{Handle lifetime.} If the store removes a key while TCP sends or block writes are pending, it keeps the handle until the kernel has looked it up for each pending request. The kernel gives each request its own reference to the object at lookup, a step we call \emph{admission}. The store can then release the handle while the requests are still in progress. In named UDP forwarding, the kernel removes the handle when the send takes the datagram.
+\noindent\textbf{Handle lifetime.} When the kernel looks up a handle for a request, it finds the object and gives the request its own reference. We call this step \emph{admission}. Suppose the store removes a key while TCP replies are pending. New lookups miss, but the store keeps the handle until the kernel has admitted every pending request that needs it. Those replies can then continue after the store releases the handle. In named UDP forwarding, the kernel removes the handle when the send takes the datagram. A block write can likewise continue on its own reference after the store releases the handle.
 
-\noindent\textbf{Operation lifetime.} For block I/O, a read returns a handle once the device has filled the buffers, and a write keeps its object reference until the device completes the write. A TCP send reports how many bytes the stack queued. A UDP send reports whether the stack queued the whole datagram. In both cases, the stack takes its own references to the queued bytes, so the request can finish before transmission.
+\noindent\textbf{Operation lifetime.} A TCP send may queue only part of the requested range, so it reports how many bytes the stack accepted. A UDP send reports whether the stack accepted the entire datagram. Once the stack has taken its own references to the queued bytes, either send request can complete while the data is still waiting to be transmitted. For block I/O, completion follows the device. A read returns a handle once the device has filled the buffers, and a write keeps its object reference until the device finishes using those buffers.
 
-\noindent\textbf{Buffer lifetime.} A buffer's lifetime is how long its current bytes must be preserved. After a block write, the store can still use the same bytes for a reply if it has kept the handle. After a TCP send, the stack may still need the bytes for retransmission. After a UDP send, the stack may still hold the queued datagram. The kernel can recycle a buffer only after every object and transfer has finished using it. A store that edits mapped bytes in place must first establish exclusive use of those bytes.
+\noindent\textbf{Buffer lifetime.} After a TCP send completes, the stack may still need those bytes for retransmission. After a UDP send completes, the datagram may still be queued even though its handle is gone. A block write can finish while the store still holds the handle, keeping the same bytes available for a later reply. In all three cases, the kernel can recycle a buffer only after every object and transfer has finished using it. Before editing mapped bytes in place, the store must also ensure that earlier users have finished and that no new user can access those bytes during the edit.
+
+
 
 \subsection{The cost of tracking retained data}
 \label{sec:lending:cost}
