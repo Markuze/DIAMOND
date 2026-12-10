@@ -4,11 +4,11 @@
 When an application reuses data across I/O operations, how does the
 kernel know when it can recycle the underlying pages? In both \sys
 modes, the application holds a handle to an \emph{object}, a byte range
-that may span several buffers. Once a send looks up the handle, it holds
-its own reference to the object and can finish even if the application
-releases the handle. TCP may still need individual pages for
-retransmission after the send completes. The kernel can recycle each
-page only after TCP and any other users have released it.
+that may span several buffers. An I/O operation takes its own reference
+to the object when it looks up the handle, so it can finish even if the
+application releases the handle. After the operation completes, the
+pages may still be needed for queued I/O or held by other objects. The
+kernel can recycle a page only after the last reference to it is released.
 
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
