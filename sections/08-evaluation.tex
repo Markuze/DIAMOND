@@ -2,16 +2,18 @@
 % 2026-12-06: the mechanisms at MTU 9000 (TCP, round trips, UDP), the applications at MTU 1500
 % (the store, the store with a flash tier on a RAM disk, the balancer). No tables.
 % The mechanisms are the tables pushed on 2026-12-07 (eval_results/micro_9k/ in the zc_proxy
-% repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for UDP on 2026-12-08 and 2026-12-09
-% (251eaec, 0da179e, ff8b8ac) and for TCP on 2026-12-09 (receive ac506c8 and, for the slots with a
-% header read, c66f7f5; forward 9ded01c; send ead2762): one build, four NICs, socket buffers at their defaults, and in every cell the median
+% repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for UDP on 2026-12-08 (receive,
+% 0da179e) and 2026-12-10 (send 65da109, forward 32f84b8, trains of small datagrams 1d0166c) and
+% for TCP on 2026-12-09 (receive ac506c8 and, for the slots with a header read, c66f7f5; forward
+% 9ded01c; send ead2762; the SEND_ZC relay on huge pages, three runs, 4f777bb): one build, four
+% NICs, socket buffers at their defaults, and in every cell the median
 % of ten runs of 15 s for TCP and UDP, and of three for the round trips, a relay that reads, loss
 % and a stall. The applications are the median of ten runs on the same build (eval_results/macro/,
 % zc_proxy a4b0d2b to 620ebaa). Since 2026-12-09 the stock rows of Dragonfly and of HAProxy are
 % the commits that the patches apply to, run in one session with the lending rows (82a9b1a,
 % 6d0f200), FastClick's rows are of the same build (9b313bc), and the store's path and the flash
 % tier's memory are measured on it (189091a, a2c0b1b). Every number is a row of the repository's
-% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B84, B86 to B89, B92 to B101, B103); the row
+% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B84, B87, B89, B92 to B101, B103 to B107); the row
 % is named in a comment at its paragraph.
 % A red marker is a cell that has no number yet.
 %
@@ -115,7 +117,7 @@ sends mapped memory with \sendzc.}
 \end{figure*}
 
 % CLAIMS.md B92 (send), B89 (receive), B103 (the slots with a header read), B93 (forward), B94 (the
-% two modes), B56 (the path).
+% two modes), B56 (the path), B107 (the SEND_ZC relay on huge pages, three runs).
 % The ratio to MSG_ZEROCOPY is B84's: the session of 2026-12-08, in which it ran beside the object
 % senders. In the send table of ead2762 its row is of that session and theirs of 2026-12-09.
 \paragraph{TCP by message size.} Figure~\ref{fig:tcp} sweeps the message
@@ -183,8 +185,10 @@ and mapped cost 0.28 to 0.41 of the copying send, 0.89 to 0.99 of the
 copying receive and 0.43 to 0.55 of the copying relay. At 16 and
 64\KiB they cost 0.59 to 0.66 of \sendzc from a registered buffer on
 huge pages, which is the cheapest existing sender there, 0.61 to 0.72
-of the \sendzc relay and 0.81 to 1.02 of \splice. At those sizes a
-host that sends objects fills its path with 0.7 to 0.8 of a core, where
+of the \sendzc relay and 0.81 to 1.02 of \splice. The relay's
+registered buffer is on small pages; on huge pages it costs 0.92 to
+0.96 of that on one worker and 0.97 to 1.03 on eight, in three runs. At
+16 and 64\KiB a host that sends objects fills its path with 0.7 to 0.8 of a core, where
 one that copies uses 1.8 to 2.0 cores and one that sends with \sendzc
 from a registered buffer 1.0 to 1.4. An
 object send needs neither a pinned buffer nor a notification, because an
@@ -245,7 +249,7 @@ as in Figure~\ref{fig:tcp}.}
 \label{fig:udp}
 \end{figure*}
 
-% CLAIMS.md B86 (send), B87 (receive), B88 (forward).
+% CLAIMS.md B104 (send), B106 (trains of small datagrams), B87 (receive), B105 (forward).
 \paragraph{UDP.} Objects are not tied to TCP. With no stream to
 reassemble, a datagram is an object as it arrives. Figure~\ref{fig:udp}
 runs each path at full speed, with no rule on loss, and counts a sender
@@ -254,33 +258,42 @@ operations of Figure~\ref{fig:tcp}: a sender sends a datagram as an
 object, a receiver takes and frees datagram objects in batches of up to
 64, and a relay sends on the objects that it received. A sender or a
 relay keeps no more in flight than the socket buffer holds, and neither
-waits for a notification. An object send is the cheapest zero-copy send
-of a datagram. It costs 0.58 to 0.74 of \sendzc from a registered buffer at
-64 and 256\,B, where it copies the payload, and 0.92 to 0.97 of it from
-1\KiB to 8160\,B. Sending the same mapped memory with \sendzc, which
-notifies the sender of each send, costs 1.04 to 1.10 of the object send
-at those sizes. \code{sendmmsg} copies 32 datagrams in a call, and for
-a small datagram that costs less than any zero-copy send: named and
-mapped cost 1.16 to 1.29 of it at 64 and 256\,B, 1.41 to 1.58 at 1\KiB
-and 1.05 to 1.19 at 4\KiB. At 8160\,B they are level with it, at 0.95
-to 1.05. With segmentation offload a send carries eight datagrams. Eight
-workers that send objects then hand their NICs 87 to 88\,Gbit/s, as
-\code{sendmmsg} does, at 0.48 to 0.49 of its CPU per GB, and one worker
-sends at 0.83 to 0.84 of it. \sendzc from a registered buffer is the
-cheapest sender of these trains: an object send costs 1.03 to 1.05 of it
-on eight workers, where it carries 106\,Gbit/s, and 1.21 to 1.23 on
-one. A receiver follows the datagram's size. Up to 1\KiB a copy costs
+waits for a notification. It copies a datagram of up to 1\KiB into the
+packet and lends a larger one. The existing zero-copy send of a datagram
+is \sendzc from a registered buffer, on small pages or on huge ones,
+whichever costs less. An object send costs 0.58 to 0.72 of it up to
+1\KiB and 0.90 to 0.96 at 4\KiB and 8160\,B. Sending the same mapped
+memory with \sendzc, which notifies the sender of each send, costs 1.06
+to 1.25 of the object send from 4\KiB. \code{sendmmsg} copies 32
+datagrams in a call, and up to 4\KiB no send costs less: named and
+mapped cost 1.04 to 1.28 of it at 64 and 256\,B, 1.02 to 1.08 at 1\KiB
+and 1.04 to 1.17 at 4\KiB. At 8160\,B they cost 0.90 to 0.96 of it. With
+segmentation offload a send carries eight datagrams. Eight workers that
+send objects then hand their NICs 109 to 110\,Gbit/s, where
+\code{sendmmsg} hands them 90, at 0.39 of its CPU per GB, and one worker
+sends at 0.64 of it. Against \sendzc from a registered buffer such a
+send costs 0.92 to 0.93 on eight workers and 1.02 to 1.03 on one, where
+huge pages save that sender a tenth. Offload also lets a sender put
+many small datagrams into one send. With 32 datagrams of 1\KiB to a
+send, named and mapped cost 0.70 to 0.78 of \code{sendmmsg} sending the
+same trains, and with 15 of 4\KiB 0.43 to 0.68; with 32 of 64 or
+256\,B, where a send still carries little, they cost 0.98 to 1.13 of
+it. A receiver follows the datagram's size. Up to 1\KiB a copy costs
 no more than an object, and named and mapped cost 1.03 to 1.15 of the
 cheaper copying receive. From 4\KiB the mapped receiver costs 0.89 to
 0.96 of it on one worker and 0.72 to 0.91 on eight, and the named
 receiver 1.03 to 1.06 and 0.80 to 0.95. At 8160\,B eight workers that
 receive objects take 63 to 67\,Gbit/s, where the copying receivers take
 54 to 58. A relay gains with the datagram's size too. From 4\KiB the
-named and the mapped relay cost 0.88 to 0.98 of the cheapest existing
-relay on one worker and 0.90 to 0.97 on eight; the named relay with
-offload on eight workers is the exception, at 1.05. Up to 1\KiB a
-relay's cost is its work per datagram, and the two cost 0.99 to 1.22 of
-the cheapest existing relay.
+named relay costs 0.93 to 0.98 of the cheapest existing relay on one
+worker and the mapped relay 0.91 to 0.92. On eight workers they cost
+0.92 to 0.95 and 0.83 to 0.87 of it at 4\KiB and 8160\,B; with offload
+they cost 1.02 and 0.98 of it and carry 38 to 40\,Gbit/s where the
+existing relays carry 45 to 46. Up to 1\KiB a relay's cost is its work
+per datagram. On eight workers the named relay costs 0.99 to 1.04 of
+the cheapest existing relay and the mapped one 1.09 to 1.13. On one
+worker the two cost 0.95 and 1.13 of it at 64\,B, and 1.29 to 1.55 at
+256\,B and 1\KiB.
 
 % CLAIMS.md B66, B12.
 \paragraph{A program that reads the data.} Removing a copy helps only if
