@@ -63,17 +63,20 @@ store must preserve those bytes even after the send completes
   \draw[semithick] (0,-84) -- (branch);
   \draw[cycle arrow] (branch) -- node[cycle label,left] {No\\Recycle} (pool.north);
   \draw[cycle arrow] (branch) -- node[cycle label,above] {Yes\\Keep the page}
-    (106,-94) -- ([xshift=26pt]app.south);
+    (94,-94) -- ([xshift=14pt]app.south);
   \fill (branch) circle (.85pt);
 
   \draw[cycle arrow,dashed] (pool.west) -- (-106,-136) --
     node[cycle label,right] {Get a\\buffer} ([xshift=-26pt]driver.south);
+  \draw[cycle arrow,dashed] (pool.east) -- (112,-136) --
+    node[cycle label,left,pos=.18] {Access payload\\via kernel} ([xshift=32pt]app.south);
 \end{tikzpicture}
-\caption{Buffer life cycle, illustrated for network receive. The device
-fills the buffer posted by the driver. The application can reuse the data
-while it retains the handle. Releasing the handle drops the application's
-reference to the object. The kernel rechecks the page as references are
-released and returns recycled pages to the pool.}
+\caption{Buffer life cycle, illustrated for network receive. The driver
+takes a buffer from the pool for the device to fill. The dashed arrow to
+the application shows access to the filled payload through a kernel-issued
+handle. Releasing the handle drops the application's reference to the
+object. The kernel rechecks the page as references are released and
+returns recycled pages to the pool.}
 \label{fig:object-lifetimes}
 \end{figure}
 
