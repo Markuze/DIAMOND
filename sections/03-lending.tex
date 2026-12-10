@@ -70,7 +70,7 @@ uses ordinary kernel buffers. The mapped path (orange) uses kernel-owned dedicat
 \label{sec:named:objects}
 
 
-The application's handle, an I/O request, and the pages that hold the data each have their own lifetime. Consider a two-page value that the key-value store from Section~\ref{sec:intro} retains by handle after a network receive or block read. The store can reuse it to reply to a client, forward it to a replica, or write it back to storage. If the store removes the key from its index during any of these operations, later lookups miss. The operation already using the value still needs both pages.
+The application's handle, an I/O request, and the buffers that hold the data each have their own lifetime. Consider a two-page value that the key-value store from Section~\ref{sec:intro} retains by handle after a network receive or block read. The store can reuse it to reply to a client, forward it to a replica, or write it back to storage. If the store removes the key from its index during any of these operations, later lookups miss. The operation already using the value still needs both pages.
 
 \noindent\textbf{Handle lifetime.} When the store removes the key, some
 requests may still be waiting for the kernel to look up the handle.
@@ -86,14 +86,16 @@ the stack accepted the entire datagram. A named block write takes a
 whole object in a device-compatible layout and holds its reference
 through device completion.
 
-\noindent\textbf{Page lifetime.} A queued datagram or a stream range
-kept for retransmission can hold separate page references after the
-send completes. A mapped store must preserve the bytes while a
-transfer still uses them (\S\ref{sec:mapped:objects}). In ordinary
-kernel memory, one page can become eligible for recycling while the
-other is still in use. For a sent mapped receive object, the kernel
-releases both pages' pool references together once both pages are
-free of outside references (\S\ref{sec:mapped:recycle}).
+\noindent\textbf{Buffer lifetime.} A buffer's lifetime covers how long
+its current bytes must be preserved for the objects and transfers
+using them. A queued datagram or a stream range kept for retransmission
+can hold separate page references after the send completes. A mapped
+store must wait for transfers to finish using those bytes before
+editing them again (\S\ref{sec:mapped:objects}). In ordinary kernel
+memory, one page can become eligible for recycling while the other
+is still in use. For a sent mapped receive object, the kernel releases
+both pages' pool references together once both pages are free of
+outside references (\S\ref{sec:mapped:recycle}).
 
 \subsection{The cost of tracking retained data}
 \label{sec:lending:cost}
