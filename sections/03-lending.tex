@@ -3,7 +3,9 @@
 
 When an application reuses data across I/O operations, how does the kernel know when it can recycle the memory? In both \sys modes, the application uses a handle to identify the data it wants to reuse. The handle names an \emph{object}, a range of bytes that can span several buffers.
 
-Once the kernel looks up the handle for an I/O request, it keeps the object available until the request finishes. This lets the application release its handle while the request is still in progress. A request can finish as soon as it queues the data, leaving the pages in use by the queued I/O. Other objects may also share those pages, so the kernel recycles each page only after its last user releases it.
+The application submits an I/O request with the object's handle. The kernel uses the handle to find the object and holds a reference to it for the request. The application can then release the handle while the request is still in progress. When the request finishes, the kernel drops the request's reference to the object.
+
+Some requests finish once they queue the data for transfer. The kernel keeps a separate reference to each page the queued transfer still needs. An object that covers bytes on the same page also holds a reference to it. The kernel can recycle a page only after every reference to that page has been released.
 
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
