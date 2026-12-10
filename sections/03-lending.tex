@@ -1,14 +1,10 @@
 \section{Lending Kernel-Owned Buffers}
 \label{sec:lending}
 
-When an application reuses data across I/O operations, how does the
-kernel know when it can recycle the underlying pages? In both \sys
-modes, the application holds a handle to an \emph{object}, a byte range
-that may span several buffers. An I/O operation takes its own reference
-to the object when it looks up the handle, so it can finish even if the
-application releases the handle. Queued I/O or other objects may still
-hold references to the same pages after the operation completes, so the
-kernel recycles a page only after its last reference is released.
+When an application reuses data across I/O operations, how does the kernel know when it can recycle the memory? In both \sys modes, the application uses a handle to identify the bytes it wants to reuse. We call those bytes an \emph{object}. An object can span several buffers.
+
+Once the kernel looks up the handle for an I/O request, it keeps the object available until the request finishes. The application can release its handle in the meantime. Some requests finish as soon as they queue the data. The kernel keeps the pages available for that queued work and for any other objects that share them. A page can be recycled only after its last user releases it.
+
 
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
