@@ -46,8 +46,8 @@ round trips under load and UDP. They run with jumbo frames, where each
 path carries the most and the cost of a copy shows. Macrobenchmarks
 place lending in applications at the default MTU, and compare each
 with the same program without our changes. A key-value store
-(\S\ref{sec:eval:store}), Dragonfly, is measured by value size, by
-share of sets and with a flash tier. A load balancer
+(\S\ref{sec:eval:store}), Dragonfly, is measured by value size and
+with a flash tier. A load balancer
 (\S\ref{sec:eval:lb}), HAProxy, is measured by reply size and by number
 of workers. Beside each runs a program that bypasses the kernel with
 DPDK.
@@ -364,23 +364,13 @@ not read the values it serves. memcached, which lends a value of
 32\KiB or more, shows the same against its stock self: 0.99 to 1.00 up
 to 16\KiB, then 0.75, 0.57 and 0.65.
 
-\begin{figure}[tbp]
-\centering
-\evalasset{figure-5-store-sets}{\columnwidth}{2.2cm}
-\caption{The store by share of \code{SET}s, with 64\KiB values on four
-cores. Top: goodput. Bottom: store-host CPU per delivered GB. Lines as
-in Figure~\ref{fig:store}.}
-\label{fig:store-sets}
-\end{figure}
-
-% CLAIMS.md B96.
-\paragraph{By share of sets.} A \code{GET} saves the copy on send. A
+% CLAIMS.md B96, the cell with 20% sets. The figure by share of sets is out of the paper (the
+% owner, 2026-12-10: "Yes, take it out"); the generator still draws it for review.
+\paragraph{With sets.} A \code{GET} saves the copy on send. A
 \code{SET} saves the copy on receive, because the value stays on the
-pages it arrived on. Figure~\ref{fig:store-sets} replaces gets with sets
-in steps of 20\%. Stock Dragonfly copies every value it receives, and
-its goodput falls from 46 to 16\,Gbit/s as sets replace gets. With lent
-values it carries 1.9 to 2.5 times as much from 40\% sets up, at 0.48 to
-0.60 of the CPU per GB.
+pages it arrived on. With one request in five a \code{SET} of a
+64\KiB value, Dragonfly with lent values carries 1.3 to 1.4 times what
+stock Dragonfly carries, at 0.76 to 0.80 of the CPU per GB.
 
 \begin{figure}[tbp]
 \centering
