@@ -15,8 +15,8 @@ Consider the key-value store from Section~\ref{sec:intro}. A client
 issues a TCP \code{GET} for a value that spans two pages. If the store
 removes the key from its index while the reply is in progress, later
 lookups miss, but the client still expects the complete value.
-Figure~\ref{fig:object-lifetimes} follows the cache's handle, the send,
-and TCP's reference to the first page of the reply.
+Figure~\ref{fig:object-lifetimes} shows what determines when each page
+of the value can be recycled.
 
 \noindent\textbf{Handle lifetime.} A submitted send may still be waiting
 for the kernel to look up its handle. At lookup, the send acquires its
@@ -41,29 +41,27 @@ store must preserve those bytes even after the send completes
 
 \begin{figure}[!ht]
 \centering
-\begin{tikzpicture}[x=.95pt,y=1pt,font=\footnotesize,
-    event/.style={above,inner sep=1.6pt},
-    lifetime/.style={line width=1.5pt,line cap=round}]
-  % The rows show references held by three users in one possible execution.
-  \node[anchor=east] at (60,40) {Cache handle};
-  \node[anchor=east] at (60,20) {Send reference};
-  \node[anchor=east] at (60,0)  {TCP page reference};
-  \draw[lifetime] (68,40) -- (153,40);
-  \draw[lifetime] (98,20) -- (193,20);
-  \draw[lifetime] (125,0) -- (233,0);
-  \foreach \x/\y in {68/40,153/40,98/20,193/20,125/0,233/0}
-    \draw (\x,\y-2) -- (\x,\y+2);
-  \node[event,anchor=south west] at (68,40) {Published};
-  \node[event] at (153,40) {Released};
-  \node[event] at (98,20) {Send admitted};
-  \node[event] at (193,20) {Send completes};
-  \node[event] at (125,0) {First page queued};
-  \node[event,anchor=south east] at (233,0) {Last TCP use};
-  \draw[->,thin] (68,-10) -- (233,-10) node[pos=.54,fill=white,
-    inner xsep=3pt,inner ysep=0pt] {Time};
+\begin{tikzpicture}[x=1pt,y=1pt,font=\small,
+    recycle box/.style={draw,rounded corners=2pt,inner xsep=5pt,inner ysep=3pt},
+    recycle test/.style={align=center,inner sep=0pt},
+    recycle label/.style={font=\footnotesize,inner sep=1.5pt},
+    recycle arrow/.style={->,semithick}]
+  \node[recycle box] (start) at (0,0) {A page reference is released};
+  \node[recycle test] at (0,-29) {Object holds page?};
+  \node[recycle test] at (0,-63) {Transfer holds page?};
+  \node[recycle box] (keep) at (112,-29) {Keep the page};
+  \node[recycle box] (recycle) at (0,-94) {Page eligible for recycling};
+
+  \draw (0,-16) -- (66,-29) -- (0,-42) -- (-66,-29) -- cycle;
+  \draw (0,-50) -- (66,-63) -- (0,-76) -- (-66,-63) -- cycle;
+  \draw[recycle arrow] (start.south) -- (0,-16);
+  \draw[recycle arrow] (66,-29) -- node[recycle label,above] {Yes} (keep.west);
+  \draw[recycle arrow] (0,-42) -- node[recycle label,left] {No} (0,-50);
+  \draw[recycle arrow] (66,-63) -| node[recycle label,above,pos=.26] {Yes} (keep.south);
+  \draw[recycle arrow] (0,-76) -- node[recycle label,left] {No} (recycle.north);
 \end{tikzpicture}
-\caption{One possible ordering for a TCP reply. TCP can retain the first
-page after both the cache and the send have dropped their references.}
+\caption{An object or a transfer can keep a page in use. The kernel can
+recycle the page only after both kinds of references are gone.}
 \label{fig:object-lifetimes}
 \end{figure}
 
