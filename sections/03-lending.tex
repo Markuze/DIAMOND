@@ -74,48 +74,41 @@ releases its reference.}
 \label{sec:lending:objects}
 \label{sec:named:objects}
 
-Consider the key-value store from Section~\ref{sec:intro}. It receives a
-value that spans two pages. Figure~\ref{fig:object-lifetimes} shows how
-the store can reuse the value in either mode. In the named path, it
-sends by handle from ordinary kernel buffers. In the mapped path, the
-driver posts receive buffers from the dedicated I/O memory pool. The
-store uses its handle to locate the received bytes in the mapped area
-and can edit them there before sending by handle.
+In the key-value store from Section~\ref{sec:intro}, a client issues a
+TCP \code{GET} for a value that spans two pages. The store finds the
+value's handle in its index and submits a send. If the store removes the key
+while the reply is in progress, later lookups miss. The pending reply
+still needs both pages.
 
-Suppose the store removes the key from its index while replying to a
-TCP \code{GET}. Later lookups miss. The reply already in progress still
-needs the complete value.
-
-\noindent\textbf{Handle lifetime.} A submitted send may still be waiting
-for the kernel to look up its handle. At lookup, the send acquires its
-own reference to the object, a step we call \emph{admission}. The store
-can release the handle once all sends that need it have been admitted.
-The cache implementation described in Section~\ref{sec:named:capture} keeps
-the handle until the send completes.
-A TCP send marked as the last use consumes the handle at admission,
-even if that send later fails.
+\noindent\textbf{Handle lifetime.} The kernel looks up the handle and
+gives the send its own reference to the object. We call this step
+\emph{admission}. The store can release the handle once the kernel has
+admitted every send that needs it. Our cache keeps the handle until
+send completion (Section~\ref{sec:named:capture}). For a TCP send marked
+as the last use, the kernel removes the handle at admission, even if
+the send later fails.
 
 \noindent\textbf{Operation lifetime.} Suppose the socket fills after
-the send queues the first page. The send keeps both its reference to
-the object and its position in the reply. When space becomes available,
-it can queue the second page even if the store has released the handle.
-The send drops its reference when it finishes or fails.
+the send queues the first page. The send saves its position in the
+reply. When space opens up, it uses its object reference to find the
+second page and resume. It drops that reference when it finishes or
+fails.
 
-\noindent\textbf{Page lifetime.} TCP takes a reference to each page
-as it queues the bytes. A successful send reports how many bytes TCP
-accepted. TCP may still need a page for retransmission, so a mapped
-store must preserve those bytes even after the send completes
-(\S\ref{sec:mapped:objects}).
-The kernel returns each eligible page to ordinary kernel memory or to
-the I/O memory pool that supplied it. For a sent mapped receive object,
-the kernel releases the object's pool references together once all its
-pages are free of outside references (\S\ref{sec:mapped:recycle}).
+\noindent\textbf{Page lifetime.} TCP takes a separate reference to
+each page it queues. Send completion reports how many bytes TCP
+accepted. TCP can still use the pages for retransmission, so a mapped
+store must preserve those bytes while TCP holds them
+(\S\ref{sec:mapped:objects}). In ordinary kernel memory, the first page
+can become eligible for recycling while TCP still holds the second.
+For a sent mapped receive object, the kernel releases both pages'
+pool references together once both pages are free of outside
+references (\S\ref{sec:mapped:recycle}).
 
-The unit of I/O and the meaning of completion depend on the endpoint.
-TCP can send a range of an object. UDP sends a whole datagram and
-reports whether the local stack accepted it. A named block write takes
-a whole object in a layout the device accepts and holds its reference
-through device completion.
+The endpoint determines what each operation accepts and when it
+completes. TCP can send part of an object. UDP sends a whole datagram
+and reports whether the local stack accepted it. A named block write
+holds a whole object in a device-compatible layout through device
+completion.
 
 \subsection{The cost of tracking retained data}
 \label{sec:lending:cost}
