@@ -44,7 +44,7 @@ forwarding by message size, on one worker and on eight, in named and in
 mapped mode, against copying and each of Linux's zero-copy paths, then
 round trips under load and UDP. They run with jumbo frames, where each
 path carries the most and the cost of a copy shows. Macrobenchmarks
-place lending in two data movers at the default MTU, and compare each
+place lending in applications at the default MTU, and compare each
 with the same program without our changes. A key-value store
 (\S\ref{sec:eval:store}), Dragonfly, is measured by value size, by
 share of sets and with a flash tier. A load balancer
@@ -77,17 +77,18 @@ with \sendzc. Receive: copying, TCP's mapped receive~\cite{tcpmmap}, and
 \recvzc~\cite{zcrx}. Our devices have no queue that \recvzc can
 register, so it runs without a device and copies every byte.
 
-\paragraph{Applications.} We modified two data movers to lend, each in
-named and in mapped mode: Dragonfly~\cite{dragonfly}, a key-value store
-with a flash tier, and HAProxy~\cite{haproxy}, a load balancer. Each is
-compared with the same program without our changes: the upstream commit
-that the patch applies to (Dragonfly \code{c59a534}, HAProxy 3.6-dev
-\code{254452e}), built with the same flags and run in the same session.
-The only other programs bypass the kernel with DPDK~\cite{dpdk}, a set
-of user-space libraries and drivers that let an application poll the
-NIC itself: MICA~\cite{mica}, a key-value store, and
-FastClick~\cite{fastclick}, a modular software router configured as a
-load balancer.
+\paragraph{Applications.} We modified three programs to lend. Two lend
+in named and in mapped mode: Dragonfly~\cite{dragonfly}, a key-value
+store with a flash tier, and HAProxy~\cite{haproxy}, a load balancer.
+Each is compared with the same program without our changes: the upstream
+commit that the patch applies to (Dragonfly \code{c59a534}, HAProxy
+3.6-dev \code{254452e}), built with the same flags and run in the same
+session. The third, memcached~\cite{memcached} 1.6.40, lends in named
+mode on a \code{GET}. The only other programs bypass the kernel with
+DPDK~\cite{dpdk}, a set of user-space libraries and drivers that let an
+application poll the NIC itself: MICA~\cite{mica}, a key-value store,
+and FastClick~\cite{fastclick}, a modular software router configured as
+a load balancer.
 
 \subsection{The mechanisms}
 \label{sec:eval:tcp}
@@ -349,7 +350,8 @@ MICA~\cite{mica}, which bypasses the kernel.}
 \label{fig:store}
 \end{figure}
 
-% CLAIMS.md B95 (Dragonfly), B101 (the path), B50 (autocorking, above).
+% CLAIMS.md B95 (Dragonfly), B73 (memcached, gets only, named mode; the owner, 2026-12-10), B101
+% (the path), B50 (autocorking, above).
 \paragraph{By value size.} Figure~\ref{fig:store} repeats what the
 mechanisms show. Up to 16\KiB a request is parsing, hashing and a
 system call, and a store with lent values copies the value as before:
@@ -358,7 +360,9 @@ carries 46 to 47\,Gbit/s, which is what the path carries, and they
 differ in what a delivered GB costs. With lent values Dragonfly costs
 0.87 of its stock self at 64\KiB and 0.67 to 0.70 at 256\KiB and
 1\MiB. Named and mapped are again one curve, within 6\%: a store does
-not read the values it serves.
+not read the values it serves. memcached, which lends a value of
+32\KiB or more, shows the same against its stock self: 0.99 to 1.00 up
+to 16\KiB, then 0.75, 0.57 and 0.65.
 
 \begin{figure}[tbp]
 \centering
@@ -505,19 +509,16 @@ is from a registered buffer.}
 \label{tab:eval:worst}
 \end{table}
 
-Table~\ref{tab:eval:worst} reads the sweeps from the other side: for
-each sender and relay, the message size at which it is furthest from
-the best existing mechanism, and how far. Each existing mechanism has an
-end of the range where it falls behind. A copying path is the cheapest
-for small messages and costs 1.4 to 2.4 times the best for large ones;
-only the copying UDP relay stays within 13\%. \sendzc falls behind at
-the other end: in seven of its eight rows the worst size is 1\KiB or
-less, where it costs 6\% to 11\% more than the best TCP sender and 1.3
-to 2.1 times the best elsewhere. Named and mapped have no such end in
-TCP: at their worst size they cost at most 1.02 of the best existing
-sender or relay, so a TCP sender or relay that lends does not choose
-its mechanism by the size of its messages. A UDP sender that lends is
-furthest at 64\,B, at 1.14 to 1.28 of \code{sendmmsg}. A UDP relay that
-lends is within 4\% (named) and 13\% (mapped) of the best on eight
-workers; on one worker it is the exception, at 1.47 and 1.55 of the
-copying relay at 1\KiB.
+Table~\ref{tab:eval:worst} gives, for each sender and relay, the
+message size at which it is furthest from the best existing mechanism,
+and how far. Each existing mechanism falls behind at one end of the
+range. A copying path is the cheapest for small messages and costs 1.4
+to 2.4 times the best for large ones, the UDP relay excepted. \sendzc
+falls behind at the other end: in seven of its eight rows the worst
+size is 1\KiB or less, at 1.06 to 2.1 times the best. Named and mapped
+have no such end in TCP: at their worst size they cost at most 1.02 of
+the best existing sender or relay, so a TCP sender or relay that lends
+does not choose its mechanism by the size of its messages. In UDP a
+sender that lends is furthest at 64\,B, at 1.14 to 1.28 of
+\code{sendmmsg}, and a relay on one worker at 1\KiB, at 1.47 and 1.55
+of the copying relay.
