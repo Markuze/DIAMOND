@@ -3,7 +3,7 @@
 
 Figure~\ref{fig:object-lifetimes} shows how \sys keeps I/O data available for reuse and when the kernel can recycle its pages. In both modes, the kernel gives the application a handle to an \emph{object}, a range of bytes that can span several buffers. Once the read or receive that supplied the data completes, the application can keep the handle and use it in later I/O requests.
 
-When the application submits another request with that handle, the kernel translates it to the object's address and takes a reference on the request's behalf. With its own reference, the request can continue even if the application releases the handle. Once the request finishes, the kernel drops that reference.
+When the application submits another request with that handle, the kernel translates it to the object's address and then takes a reference on the request's behalf. With its own reference, the request can continue even if the application releases the handle. Once the request finishes, the kernel drops that reference.
 
 Some requests finish as soon as they queue the data for transfer. When the kernel queues a transfer, it takes separate references to the pages that hold the bytes. These references keep the pages available until the transfer is done with them. Other objects may still refer to the same pages, so the kernel can recycle a page only after every transfer and every object using that page has released its reference.
 
