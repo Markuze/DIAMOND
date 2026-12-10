@@ -54,17 +54,19 @@ Some requests finish as soon as they queue the data for transfer. When the kerne
   \draw[flow,mappedOutline] (recycle) -- node[note,above,pos=.73] {Mapped}
     (60,-224) -- (pool.north);
   \fill (recycle) circle (.85pt);
+  \coordinate (pool branch) at (117,-107);
   \draw[flow,mappedOutline] (pool.east) -- (117,-253) --
-    node[note,left,pos=.32] {Get a\\buffer} (117,-24) -- (driver.east);
-  \draw[flow,mappedOutline] ([xshift=24pt]pool.north) --
-    node[note,left,pos=.35] {Get a\\ buffer} ([xshift=24pt]mapped.south);
+    node[note,left,pos=.502] {Get a\\buffer} (pool branch) -- (117,-24) -- (driver.east);
+  \draw[flow,mappedOutline] (pool branch) -- (mapped.east);
+  \fill[mappedOutline] (pool branch) circle (.85pt);
 \end{tikzpicture}
 \caption{Buffer lending and recycling in \sys. The named path (blue)
-lends bytes from ordinary kernel buffers. The mapped path (orange)
-lends writable bytes from the dedicated I/O memory pool. Releasing
-a handle drops the application's reference to the object. The kernel
-can return a page to its source only after the last object or transfer
-using it releases its reference.}
+uses ordinary kernel buffers. In the mapped path (orange), the driver
+gets receive buffers from the I/O memory pool, and the application
+can edit the received payload in the mapped area. Releasing the handle
+drops the application's reference to the object. The kernel can return
+a page to its source only after the last object or transfer using it
+releases its reference.}
 \label{fig:object-lifetimes}
 \end{figure}
 
@@ -76,8 +78,9 @@ Consider the key-value store from Section~\ref{sec:intro}. It receives a
 value that spans two pages. Figure~\ref{fig:object-lifetimes} shows how
 the store can reuse the value in either mode. In the named path, it
 sends by handle from ordinary kernel buffers. In the mapped path, the
-driver posts buffers from the dedicated I/O memory pool, and the store
-can edit the value in place before sending by handle.
+driver posts receive buffers from the dedicated I/O memory pool. The
+store uses its handle to locate the received bytes in the mapped area
+and can edit them there before sending by handle.
 
 Suppose the store removes the key from its index while replying to a
 TCP \code{GET}. Later lookups miss. The reply already in progress still
