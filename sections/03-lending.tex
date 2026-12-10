@@ -1,20 +1,23 @@
 \section{Lending Kernel-Owned Buffers}
 \label{sec:lending}
 
-When can the key-value store evict a value that it is still sending to a
-client? The store can remove the key from its index immediately, so
-later lookups miss. It still owes the client the rest of the reply.
-In both \sys modes, the index holds a handle to an \emph{object}. Its
-description tells the kernel how many bytes belong to the value and
-where to find them.
+When an application reuses data across I/O operations, how does the
+kernel know when it can recycle the underlying pages? In both \sys
+modes, the application holds a handle to an \emph{object}, a byte range
+that may span several buffers. The kernel records where those bytes
+reside and tracks each operation's use of the object separately from
+the references that keep its pages live.
 
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
 \label{sec:named:objects}
 
-Consider a TCP \code{GET} for a value that spans two pages.
-Figure~\ref{fig:object-lifetimes} shows how the cache, the send, and TCP
-can finish using that value at different times.
+Consider the key-value store from Section~\ref{sec:intro}. A client
+issues a TCP \code{GET} for a value that spans two pages. If the store
+removes the key from its index while the reply is in progress, later
+lookups miss, but the client still expects the complete value.
+Figure~\ref{fig:object-lifetimes} follows the cache's handle, the send,
+and TCP's reference to the first page of the reply.
 
 \noindent\textbf{Handle lifetime.} A submitted send may still be waiting
 for the kernel to look up its handle. At lookup, the send acquires its
