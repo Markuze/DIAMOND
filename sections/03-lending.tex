@@ -48,17 +48,17 @@ store must preserve those bytes even after the send completes
     recycle arrow/.style={->,semithick}]
   \node[recycle box] (start) at (0,0) {A page reference is released};
   \node[recycle test] at (0,-29) {Object holds page?};
-  \node[recycle test] at (0,-63) {Transfer holds page?};
-  \node[recycle box] (keep) at (112,-29) {Keep the page};
-  \node[recycle box] (recycle) at (0,-94) {Page eligible for recycling};
+  \node[recycle test] at (0,-70) {Transfer holds page?};
+  \node[recycle box] (keep) at (125,-29) {Keep the page};
+  \node[recycle box] (recycle) at (0,-107) {Page eligible for recycling};
 
   \draw (0,-16) -- (66,-29) -- (0,-42) -- (-66,-29) -- cycle;
-  \draw (0,-50) -- (66,-63) -- (0,-76) -- (-66,-63) -- cycle;
+  \draw (0,-57) -- (66,-70) -- (0,-83) -- (-66,-70) -- cycle;
   \draw[recycle arrow] (start.south) -- (0,-16);
   \draw[recycle arrow] (66,-29) -- node[recycle label,above] {Yes} (keep.west);
-  \draw[recycle arrow] (0,-42) -- node[recycle label,left] {No} (0,-50);
-  \draw[recycle arrow] (66,-63) -| node[recycle label,above,pos=.26] {Yes} (keep.south);
-  \draw[recycle arrow] (0,-76) -- node[recycle label,left] {No} (recycle.north);
+  \draw[recycle arrow] (0,-42) -- node[recycle label,left] {No} (0,-57);
+  \draw[recycle arrow] (66,-70) -| node[recycle label,above,pos=.26] {Yes} (keep.south);
+  \draw[recycle arrow] (0,-83) -- node[recycle label,left] {No} (recycle.north);
 \end{tikzpicture}
 \caption{An object or a transfer can keep a page in use. The kernel can
 recycle the page only after both kinds of references are gone.}
