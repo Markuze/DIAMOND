@@ -1,7 +1,7 @@
 \section{\sys: The Buffer Lending Model}
 \label{sec:lending}
 
-An application may want to reuse data after the read or receive that supplied it completes. With \sys, the application can keep a handle to those bytes and reuse the same handle across later I/O requests. The handle names an \emph{object}, a range of bytes that can span several buffers.
+Figure~\ref{fig:object-lifetimes} shows how \sys keeps I/O data available for reuse and when the kernel can recycle its pages. In both modes, the kernel gives the application a handle to an \emph{object}, a range of bytes that can span several buffers. Once the read or receive that supplied the data completes, the application can keep the handle and use it in later I/O requests.
 
 When the application submits another request with that handle, the kernel uses it to locate the object and takes a reference on the request's behalf. With its own reference, the request can continue even if the application releases the handle. Once the request finishes, the kernel drops that reference.
 
