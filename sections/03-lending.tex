@@ -11,13 +11,16 @@ Some requests finish as soon as they queue the data for transfer. When the kerne
 \label{sec:lending:objects}
 \label{sec:named:objects}
 
-Consider the key-value store from Section~\ref{sec:intro}. A client
-issues a TCP \code{GET} for a value that spans two pages. If the store
-removes the key from its index while the reply is in progress, later
-lookups miss, but the client still expects the complete value.
-For a value received over the network, Figure~\ref{fig:object-lifetimes}
-follows its receive buffer from the driver through application reuse
-and kernel recycling.
+Consider the key-value store from Section~\ref{sec:intro}. It receives a
+value that spans two pages. Figure~\ref{fig:object-lifetimes} shows how
+the store can reuse the value in either mode. In the named path, it
+sends by handle from ordinary kernel buffers. In the mapped path, the
+driver posts buffers from the dedicated I/O memory pool, and the store
+can edit the value in place before sending by handle.
+
+Suppose the store removes the key from its index while replying to a
+TCP \code{GET}. Later lookups miss. The reply already in progress still
+needs the complete value.
 
 \noindent\textbf{Handle lifetime.} A submitted send may still be waiting
 for the kernel to look up its handle. At lookup, the send acquires its
@@ -39,44 +42,70 @@ as it queues the bytes. A successful send reports how many bytes TCP
 accepted. TCP may still need a page for retransmission, so a mapped
 store must preserve those bytes even after the send completes
 (\S\ref{sec:mapped:objects}).
+The kernel returns each eligible page to ordinary kernel memory or to
+the I/O memory pool that supplied it. For a sent mapped receive object,
+the kernel releases the object's pool references together once all its
+pages are free of outside references (\S\ref{sec:mapped:recycle}).
 
 \begin{figure}[!ht]
 \centering
+\definecolor{namedOutline}{HTML}{0072B2}
+\definecolor{namedFill}{HTML}{EFF7FC}
+\definecolor{mappedOutline}{HTML}{D55E00}
+\definecolor{mappedFill}{HTML}{FFF3EB}
 \begin{tikzpicture}[x=1pt,y=1pt,font=\small,
-    cycle box/.style={draw,fill=black!3,rounded corners=2pt,align=center,
-      text width=62pt,minimum height=37pt,inner xsep=4pt,inner ysep=1.5pt},
-    cycle label/.style={font=\footnotesize,align=center,inner sep=2pt},
-    cycle arrow/.style={->,semithick}]
-  \node[cycle box] (driver) at (-80,0) {\textbf{Driver}\\Posts a\\receive buffer};
-  \node[cycle box] (kernel) at (0,0) {\textbf{Kernel}\\Lends payload\\by handle};
-  \node[cycle box] (app) at (80,0) {\textbf{Application}\\Uses or releases\\the handle};
-  \node[cycle box] (pool) at (0,-136) {I/O\\ buffer pool};
+    box/.style={draw,rounded corners=2pt,fill=black!3,align=center,
+      text width=90pt,minimum height=36pt,inner xsep=4pt,inner ysep=2pt},
+    named box/.style={box,draw=namedOutline,fill=namedFill},
+    mapped box/.style={box,draw=mappedOutline,fill=mappedFill},
+    common/.style={box,text width=174pt,minimum height=20pt},
+    note/.style={align=center,font=\footnotesize,inner sep=2pt},
+    line/.style={semithick},
+    flow/.style={line,->}]
+  \node[font=\small\bfseries] at (-60,9) {(a) Named mode};
+  \node[font=\small\bfseries] at (60,9) {(b) Mapped mode};
+  \node[named box] (ordinary) at (-60,-24) {Ordinary kernel\\buffers};
+  \node[mapped box] (driver) at (60,-24) {\textbf{Driver}\\Posts a receive buffer};
+  \node[common] (lend) at (0,-68) {Kernel lends data by object handle};
+  \draw[flow] (ordinary.south) -- (-60,-58);
+  \draw[flow] (driver.south) -- (60,-58);
 
-  \draw (0,-46) -- (58,-65) -- (0,-84) -- (-58,-65) -- cycle;
-  \node[align=center,inner sep=0pt] at (0,-67) {Object or transfer\\holds page?};
+  \node[named box] (named) at (-60,-107) {\textbf{Application}\\Reads or resends\\by handle};
+  \node[mapped box] (mapped) at (60,-107) {\textbf{Application}\\Edits in place\\or resends};
+  \draw[flow] (-60,-78) -- (named.north);
+  \draw[flow] (60,-78) -- (mapped.north);
+  \draw[line] (named.south) |- (0,-136);
+  \draw[line] (mapped.south) |- (0,-136);
+  \draw[flow] (0,-136) -- (0,-147);
 
-  \draw[cycle arrow] (driver.east) -- (kernel.west);
-  \draw[cycle arrow] (kernel.east) -- (app.west);
-  \draw[cycle arrow] (app.south) -- (80,-32) -- (0,-32) -- (0,-46);
-
-  \coordinate (branch) at (0,-94);
-  \draw[semithick] (0,-84) -- (branch);
-  \draw[cycle arrow] (branch) -- node[cycle label,left] {No.\\Recycle} (pool.north);
-  \draw[cycle arrow] (branch) -- node[cycle label,above] {Yes.\\Keep the page}
-    (94,-94) -- ([xshift=14pt]app.south);
+  \draw (0,-147) -- (60,-166) -- (0,-185) -- (-60,-166) -- cycle;
+  \node[align=center,inner sep=0pt] at (0,-168)
+    {Object or transfer\\holds the page?};
+  \coordinate (branch) at (0,-196);
+  \draw[line] (0,-185) -- (branch);
+  \draw[flow] (branch) -- node[note,above,pos=.67] {Yes.\\Keep the page}
+    (-113,-196) -- (-113,-136) -- (0,-136);
+  \node[note,anchor=west] at (-112,-149) {Recheck when a\\reference is released};
   \fill (branch) circle (.85pt);
 
-  \draw[cycle arrow,dashed] (pool.west) -- (-106,-136) --
-    node[cycle label,right] {Get a\\buffer} ([xshift=-26pt]driver.south);
-  \draw[cycle arrow,dashed] (pool.east) -- (112,-136) --
-    node[cycle label,left,pos=.18] {Get object\\handle} ([xshift=32pt]app.south);
+  \node[named box] (kernel memory) at (-60,-253) {Ordinary kernel\\memory};
+  \node[mapped box] (pool) at (60,-253) {I/O memory\\pool};
+  \coordinate (recycle) at (0,-224);
+  \draw[line] (branch) -- node[note,left] {No.\\Recycle} (recycle);
+  \draw[flow,namedOutline] (recycle) -- node[note,above,pos=.73] {Named}
+    (-60,-224) -- (kernel memory.north);
+  \draw[flow,mappedOutline] (recycle) -- node[note,above,pos=.73] {Mapped}
+    (60,-224) -- (pool.north);
+  \fill (recycle) circle (.85pt);
+  \draw[flow,mappedOutline] (pool.east) -- (117,-253) --
+    node[note,left,pos=.32] {Get a\\buffer} (117,-24) -- (driver.east);
 \end{tikzpicture}
-\caption{Buffer life cycle for network receive. The device fills the
-buffer, and the kernel lends the payload by object handle. Named mode
-supports reading and resending by handle. Mapped mode also permits
-in-place edits before a send. Releasing the handle drops the application's
-object reference. The kernel can recycle the page once the last object
-or transfer releases its reference.}
+\caption{Buffer lending and recycling in \sys. The named path (blue)
+lends bytes from ordinary kernel buffers. The mapped path (orange)
+lends writable bytes from the dedicated I/O memory pool. Releasing
+a handle drops the application's reference to the object. The kernel
+can return a page to its source only after the last object or transfer
+using it releases its reference.}
 \label{fig:object-lifetimes}
 \end{figure}
 
