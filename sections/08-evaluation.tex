@@ -1,6 +1,7 @@
 % Written for the figure set of macro_eval/paper_figures.md, on the owner's layout of
 % 2026-12-06: the mechanisms at MTU 9000 (TCP, round trips, UDP), the applications at MTU 1500
-% (the store, the store with a flash tier on a RAM disk, the balancer). No tables.
+% (the store, the store with a flash tier on a RAM disk, the balancer). One table, in the summary
+% (the owner, 2026-12-10): each sender and relay at its worst size, eval/table-1-worst-size.tex.
 % The mechanisms are the tables pushed on 2026-12-07 (eval_results/micro_9k/ in the zc_proxy
 % repository; zc_proxy add81b1, bb27f01, 30ff0e0, 5a414cc), for UDP on 2026-12-08 (receive,
 % 0da179e) and 2026-12-10 (send 65da109, forward 32f84b8, trains of small datagrams 1d0166c) and
@@ -13,7 +14,7 @@
 % the commits that the patches apply to, run in one session with the lending rows (82a9b1a,
 % 6d0f200), FastClick's rows are of the same build (9b313bc), and the store's path and the flash
 % tier's memory are measured on it (189091a, a2c0b1b). Every number is a row of the repository's
-% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B84, B87, B89, B92 to B101, B103 to B107); the row
+% CLAIMS.md (B12, B30, B50, B56, B61, B62, B66, B67, B75 to B77, B84, B87, B89, B92 to B101, B103 to B108); the row
 % is named in a comment at its paragraph.
 % A red marker is a cell that has no number yet.
 %
@@ -488,3 +489,39 @@ alike, so the choice between them is the choice of access:
 a handle for an application that moves bytes, the bytes themselves for
 one that changes them. Above a few KiB a data mover has no reason to
 copy, and little to gain by borrowing.
+
+% CLAIMS.md B108: each sender and relay at its worst size, from the tables of B92, B93, B104 and
+% B105, with the rows and the divisors of Figures 2 and 4. The tabular is written by
+% apps/figures/render.py (zc_proxy) into eval/table-1-worst-size.tex.
+\begin{table}[t]
+\centering
+\input{eval/table-1-worst-size}
+\caption{Each sender and relay at its worst message size: its CPU per
+GB as a ratio to the best existing mechanism at that size, as in
+Figures~\ref{fig:tcp} and~\ref{fig:udp}, at the size where the ratio is
+largest, with that size beside it. W.\ is the number of workers; K is
+\KiB, 8K a datagram of 8160\,B and $8{\times}8$K eight of them to a
+send. Copying is \code{io\_uring}'s send, \code{sendmmsg} or the
+copying relay. \sendzc is from a registered buffer, on the page size
+that costs it less.}
+\label{tab:eval:worst}
+\end{table}
+
+Table~\ref{tab:eval:worst} reads the sweeps of
+Section~\ref{sec:eval:tcp} from the other side. For each sender and
+relay it gives the message size at which that mechanism is furthest
+from the best existing one, and how far. Each existing mechanism has an
+end of the range where it falls behind. A copying path is the cheapest
+for small messages and costs 1.4 to 2.4 times the best for large ones;
+only the copying UDP relay stays within 13\%. \sendzc falls behind at
+the other end: in seven of its eight rows the worst size is 1\KiB or
+less, where it costs 6\% to 11\% more than the best TCP sender and 1.3
+to 2.1 times the best elsewhere. Named and mapped have no such end in
+TCP: at their worst size they cost at most 1.02 of the best existing
+sender or relay, so a TCP sender or relay that lends does not choose
+its mechanism by the size of its messages. A UDP sender that lends is
+furthest at 64\,B, at 1.14 to 1.28 of \code{sendmmsg}, where each
+existing sender is 1.6 to 2.4 times the best at its own worst size. A
+UDP relay that lends is within 4\% of the best existing relay in named
+mode and 13\% in mapped mode on eight workers. On one worker it is the
+exception: at 1\KiB it costs 1.47 and 1.55 of the copying relay.

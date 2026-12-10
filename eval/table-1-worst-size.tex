@@ -1,0 +1,16 @@
+% Written by apps/figures/render.py; the paper reads it with \input. Requires booktabs.
+{\small\setlength{\tabcolsep}{2pt}%
+\begin{tabular}{@{}lr@{\hspace{7pt}}r@{\,}l@{\hspace{7pt}}r@{\,}l@{\hspace{7pt}}r@{\,}l@{\hspace{7pt}}r@{\,}l@{}}
+\toprule
+ & W. & \multicolumn{2}{c}{Copying} & \multicolumn{2}{c}{\texttt{SEND\_ZC}} & \multicolumn{2}{c}{Named} & \multicolumn{2}{c}{Mapped} \\
+\midrule
+TCP send & 1 & 1.44 & {\scriptsize 64K} & 1.06 & {\scriptsize 64\,B} & 1.01 & {\scriptsize 64\,B} & 1.02 & {\scriptsize 64\,B} \\
+ & 8 & 1.66 & {\scriptsize 16K} & 1.11 & {\scriptsize 64\,B} & 0.88 & {\scriptsize 64\,B} & 0.89 & {\scriptsize 64\,B} \\\addlinespace
+TCP forward & 1 & 1.40 & {\scriptsize 16K} & 1.70 & {\scriptsize 64\,B} & 1.01 & {\scriptsize 16K} & 1.00 & {\scriptsize 16K} \\
+ & 8 & 2.07 & {\scriptsize 16K} & 1.42 & {\scriptsize 16K} & 0.98 & {\scriptsize 64\,B} & 1.02 & {\scriptsize 16K} \\\addlinespace
+UDP send & 1 & 1.60 & {\scriptsize $8{\times}8$K} & 2.13 & {\scriptsize 256\,B} & 1.26 & {\scriptsize 64\,B} & 1.28 & {\scriptsize 64\,B} \\
+ & 8 & 2.38 & {\scriptsize $8{\times}8$K} & 1.69 & {\scriptsize 64\,B} & 1.14 & {\scriptsize 64\,B} & 1.18 & {\scriptsize 64\,B} \\\addlinespace
+UDP forward & 1 & 1.10 & {\scriptsize 8K} & 1.32 & {\scriptsize 1K} & 1.47 & {\scriptsize 1K} & 1.55 & {\scriptsize 1K} \\
+ & 8 & 1.13 & {\scriptsize $8{\times}8$K} & 1.39 & {\scriptsize 64\,B} & 1.04 & {\scriptsize 64\,B} & 1.13 & {\scriptsize 64\,B} \\
+\bottomrule
+\end{tabular}}
