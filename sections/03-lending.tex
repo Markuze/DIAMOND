@@ -1,10 +1,9 @@
-\section{Lending Kernel-Owned Buffers}
+\section{\sys: The Buffer Lending Model}
 \label{sec:lending}
 
-When an application reuses data across I/O operations, how does the kernel know when it can recycle the memory? In both \sys modes, the application uses a handle to identify the bytes it wants to reuse. We call those bytes an \emph{object}. An object can span several buffers.
+When an application reuses data across I/O operations, how does the kernel know when it can recycle the memory? In both \sys modes, the application uses a handle to identify the data it wants to reuse. The handle names an \emph{object}, a range of bytes that can span several buffers.
 
-Once the kernel looks up the handle for an I/O request, it keeps the object available until the request finishes. The application can release its handle in the meantime. Some requests finish as soon as they queue the data. The kernel keeps the pages available for that queued work and for any other objects that share them. A page can be recycled only after its last user releases it.
-
+Once the kernel looks up the handle for an I/O request, it keeps the object available until the request finishes. This lets the application release its handle while the request is still in progress. A request can finish as soon as it queues the data, leaving the pages in use by the queued I/O. Other objects may also share those pages, so the kernel recycles each page only after its last user releases it.
 
 \subsection{One object, three lifetimes}
 \label{sec:lending:objects}
@@ -21,7 +20,8 @@ and TCP's reference to the first page of the reply.
 for the kernel to look up its handle. At lookup, the send acquires its
 own reference to the object, a step we call \emph{admission}. The store
 can release the handle once all sends that need it have been admitted.
-Our cache keeps it through send completion (\S\ref{sec:named:capture}).
+The cache implementation described in Section~\ref{sec:named:capture} keeps
+the handle until the send completes.
 A TCP send marked as the last use consumes the handle at admission,
 even if that send later fails.
 
