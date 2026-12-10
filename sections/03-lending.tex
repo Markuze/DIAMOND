@@ -61,12 +61,7 @@ Some requests finish as soon as they queue the data for transfer. When the kerne
   \fill[mappedOutline] (pool branch) circle (.85pt);
 \end{tikzpicture}
 \caption{Buffer lending and recycling in \sys. The named path (blue)
-uses ordinary kernel buffers. The orange branches from the I/O memory
-pool show the driver obtaining receive buffers and the mapped application
-reading or editing the received payload in place. Releasing the handle
-drops the application's reference to the object. The kernel can return
-a page to its source only after the last object or transfer using it
-releases its reference.}
+uses ordinary kernel buffers. The mapped path (orange) uses dedicated I/O memory.}
 \label{fig:object-lifetimes}
 \end{figure}
 
