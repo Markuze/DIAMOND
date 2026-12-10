@@ -70,13 +70,13 @@ uses ordinary kernel buffers. The mapped path (orange) uses kernel-owned dedicat
 \label{sec:named:objects}
 
 
-The application's handle, an I/O request, and the buffers that hold the data each have their own lifetime. Consider a two-page value that the key-value store from Section~\ref{sec:intro} retains by handle after a network receive or block read. The store can reuse it to reply to a client, forward it to a replica, or write it back to storage. If the store removes the key from its index during a block write, later lookups miss, but the device still needs both pages to finish the write.
+The application's handle, an I/O request, and the buffers that hold the data each have their own lifetime. Consider a two-page value that the key-value store from our example retains by handle after a network receive or block read. The store can reuse it to reply to a client, forward it to a replica, or write it back to storage. If the store removes the key from its index during a block write, later lookups miss, but the device still needs both pages to finish the write.
 
 \noindent\textbf{Handle lifetime.} When the store removes the key, some
 requests may still be waiting for the kernel to look up the handle.
 At lookup, the kernel gives each request its own object reference, a
 step we call \emph{admission}. The store can release the handle once
-the kernel has admitted every request that needs it.
+the kernel has admitted every request \mbox{that needs it.}
 
 \noindent\textbf{Operation lifetime.} An admitted request keeps its
 object reference until it finishes or fails. A named block write takes
