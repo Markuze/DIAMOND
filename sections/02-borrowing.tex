@@ -19,7 +19,7 @@ range by handle.
 With the pipe-based interfaces \splice and \code{tee}, each byte range
 must start at the front of the input pipe, so reuse is
 \emph{FIFO only}~\cite{spliceapi}.
-\reviewnew{PASTE enables only a \emph{single} zero-copy reply and only when the response fits the retained packet layout~\cite{paste}.}
+PASTE enables only a \emph{single} zero-copy reply and only when the response fits the retained packet layout~\cite{paste}.
 
 \noindent\textbf{Flexible object boundaries.} An application message can begin partway
 through one TCP segment and end in another. With flexible boundaries, the application can use one reference for the entire message, even when its bytes span multiple packets or memory pages. With \recvzc, devmem TCP,
