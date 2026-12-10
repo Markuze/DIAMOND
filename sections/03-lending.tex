@@ -43,38 +43,37 @@ store must preserve those bytes even after the send completes
 \begin{figure}[!ht]
 \centering
 \begin{tikzpicture}[x=1pt,y=1pt,font=\small,
-    recycle box/.style={draw,rounded corners=2pt,align=center,
-      text width=80pt,minimum height=24pt,inner xsep=5pt,inner ysep=1.5pt},
-    recycle test/.style={align=center,inner sep=0pt},
-    recycle label/.style={font=\footnotesize,inner sep=1.5pt},
-    recycle arrow/.style={->,semithick}]
-  \node[recycle box] (driver) at (0,0) {\textbf{Driver} gets and\\posts a buffer};
-  \node[recycle box] (kernel) at (124,0) {\textbf{Kernel} lends\\payload by handle};
-  \node[recycle box] (app) at (124,-56) {\textbf{Application} uses or\\releases the handle};
-  \node[recycle test] at (0,-58.5) {Object or transfer\\holds page?};
-  \node[recycle box] (keep) at (124,-120) {Keep the page};
-  \node[recycle box] (pool) at (0,-120) {Receive buffer pool};
+    cycle box/.style={draw,fill=black!3,rounded corners=2pt,align=center,
+      text width=62pt,minimum height=37pt,inner xsep=4pt,inner ysep=1.5pt},
+    cycle label/.style={font=\footnotesize,align=center,inner sep=2pt},
+    cycle arrow/.style={->,semithick}]
+  \node[cycle box] (driver) at (-80,0) {\textbf{Driver}\\Posts a\\receive buffer};
+  \node[cycle box] (kernel) at (0,0) {\textbf{Kernel}\\Lends payload\\by handle};
+  \node[cycle box] (app) at (80,0) {\textbf{Application}\\Uses or releases\\the handle};
+  \node[cycle box] (pool) at (0,-136) {Receive\\buffer pool};
 
-  \draw (0,-34) -- (53,-56) -- (0,-78) -- (-53,-56) -- cycle;
-  \draw[recycle arrow] (driver.east) --
-    node[recycle label,above,align=center] {Device\\fills it} (kernel.west);
-  \draw[recycle arrow] (kernel.south) -- (app.north);
-  \draw[recycle arrow] (app.west) -- (53,-56);
+  \draw (0,-46) -- (58,-65) -- (0,-84) -- (-58,-65) -- cycle;
+  \node[align=center,inner sep=0pt] at (0,-67) {Object or transfer\\holds page?};
 
-  \coordinate (branch) at (0,-87);
-  \draw[semithick] (0,-78) -- (branch);
-  \draw[recycle arrow] (branch) -- node[recycle label,left,align=right] {No\\Recycle} (pool.north);
-  \draw[recycle arrow] (branch) -- node[recycle label,above] {Yes} (124,-87) -- (keep.north);
+  \draw[cycle arrow] (driver.east) -- (kernel.west);
+  \draw[cycle arrow] (kernel.east) -- (app.west);
+  \draw[cycle arrow] (app.south) -- (80,-32) -- (0,-32) -- (0,-46);
+
+  \coordinate (branch) at (0,-94);
+  \draw[semithick] (0,-84) -- (branch);
+  \draw[cycle arrow] (branch) -- node[cycle label,left] {No\\Recycle} (pool.north);
+  \draw[cycle arrow] (branch) -- node[cycle label,above] {Yes\\Keep the page}
+    (106,-94) -- ([xshift=26pt]app.south);
   \fill (branch) circle (.85pt);
 
-  \draw[recycle arrow] (keep.east) -- (180,-120) --
-    node[recycle label,left,align=right] {If handle\\is still held} (180,-56) -- (app.east);
-  \draw[recycle arrow,dashed] (pool.west) -- (-59,-120) -- (-59,0) -- (driver.west);
+  \draw[cycle arrow,dashed] (pool.west) -- (-106,-136) --
+    node[cycle label,right] {Get a\\buffer} ([xshift=-26pt]driver.south);
 \end{tikzpicture}
-\caption{Life cycle of a receive buffer. Releasing the handle drops the
-application's reference to the object. The kernel rechecks the page as
-references are released. Recycled pages return to the pool that supplies
-the driver.}
+\caption{Buffer life cycle, illustrated for network receive. The device
+fills the buffer posted by the driver. The application can reuse the data
+while it retains the handle. Releasing the handle drops the application's
+reference to the object. The kernel rechecks the page as references are
+released and returns recycled pages to the pool.}
 \label{fig:object-lifetimes}
 \end{figure}
 
